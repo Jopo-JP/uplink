@@ -10,6 +10,8 @@ displayName = "${name}"
 authors = "Jopo-JP"
 description = '''${description}'''
 displayURL = "https://github.com/Jopo-JP/uplink"
+# Server-side mod: clients do not need it to join, and its absence is not flagged.
+displayTest = "IGNORE_ALL_VERSION"
 
 [[dependencies.${id}]]
 modId = "forge"
