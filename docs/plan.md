@@ -61,12 +61,11 @@ Deferred to the milestone that introduces the code:
   26.x.
 - Java per target via Gradle toolchains: 1.20.1 → 17, 1.21.1 → 21, 26.x → 25. The `common` module
   is pure Java (no MC classes) and compiled with `--release 17`.
-- Build tooling: **Stonecutter + Modstitch** (Fabric Loom, ModDevGradle, ModDevGradle-Legacy for
-  Forge 1.20.1). **Subject to the M1 spike.** Fallback: Stonecutter + Architectury Loom (docs list
-  26.1.2+ support but call it experimental). Switch only after the concrete Modstitch failure is
-  isolated.
-- Known risks: no reference project found that builds exactly these four targets in one
-  Stonecutter tree; Fabric 26.1 uses a new non-remapping Loom plugin (`net.fabricmc.fabric-loom`)
+- Build tooling (decided by the M1 spike, ADR 0002): **Stonecutter 0.10** with one build script
+  per loader using the official plugins — Fabric Loom (via `dev.kikugie.loom-back-compat`),
+  ModDevGradle (NeoForge) and ModDevGradle Legacy (Forge 1.20.1). Modstitch was dropped (no stable
+  release since early 2025). Fallback: Architectury Loom. The Gradle daemon runs on Java 25.
+- Known risks: Fabric 26.1 uses a new non-remapping Loom plugin (`net.fabricmc.fabric-loom`)
   and renamed Fabric API names; mods for ≤1.21.11 cannot be used on 26.1.
 
 ## 4. Web server & hosting
