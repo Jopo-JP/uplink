@@ -1,5 +1,6 @@
 plugins {
     `java-library`
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 java {
@@ -25,4 +26,18 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+// Only the pure-Java core is auto-formatted. palantir-java-format rewrites Stonecutter comments
+// (`//? if fabric {` -> `// ? if fabric {`), so `src/` is not formatted by Spotless.
+spotless {
+    java {
+        palantirJavaFormat("2.103.0")
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+    kotlinGradle {
+        ktlint("1.8.0")
+    }
 }
