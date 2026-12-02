@@ -27,3 +27,7 @@ instance.key
 
 # Local Claude settings
 .claude/settings.local.json
+
+# Minecraft dev runs
+run/
+.kotlin/
