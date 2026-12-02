@@ -245,7 +245,8 @@ singleplayer each world therefore has its own logins and personal settings.
 - **Conventional Commits**, small and logically separated; commitlint checks **every commit**
   (lefthook locally, CI on PRs). No `fixup!`/`wip` commits on `main` — clean up with
   `git rebase -i --autosquash` before "ready".
-- Formatting: Spotless + palantir-java-format (Java), Biome (web).
+- Formatting: Spotless + palantir-java-format for `common/` (part of `check`), Biome (web).
+  `src/` is excluded because the formatter breaks Stonecutter comments.
 - Workflow: feature branch → **draft PR** → "ready for review" → **rebase merge** into protected
   `main`. No required reviews (single maintainer), `ci-ok` required, auto-merge allowed.
 - Third-party licenses tracked in a `NOTICE` file once dependencies are bundled.

@@ -64,6 +64,7 @@ pnpm exec commitlint --from origin/main   # check commit messages
 
 ./gradlew build                      # builds all targets + common tests
 ./gradlew :common:test               # core unit tests only
+./gradlew :common:spotlessApply      # format common/ (palantir-java-format) and build scripts there
 ./gradlew :1.20.1-forge:runServer    # dev server for one target (run/<target>/)
 ./gradlew "Set active project to 1.21.1-fabric"   # switch Stonecutter target in the IDE
 ./gradlew "Reset active project"     # back to the VCS version (1.20.1-forge) before committing
@@ -71,6 +72,8 @@ pnpm exec commitlint --from origin/main   # check commit messages
 
 Targets: `1.20.1-forge`, `1.20.1-fabric`, `1.21.1-neoforge`, `1.21.1-fabric`. Versions live in
 `stonecutter.properties.toml`. The Gradle daemon needs JDK 25; targets compile with 17/21.
+`src/` is not auto-formatted: palantir-java-format would rewrite Stonecutter comments
+(`//? if fabric {`). Keep its style close to `common/` by hand.
 **Always commit with the VCS version active** (`1.20.1-forge`), otherwise versioned comments are
 committed in the wrong state.
 
