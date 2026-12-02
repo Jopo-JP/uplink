@@ -19,7 +19,8 @@ strings.
 ```
 docs/            plan, ADRs, checklists (later: Zudoku site)
 common/          pure Java (no Minecraft classes), compiled with --release 17
-<loader/version> thin Minecraft/loader glue per Stonecutter target (from M1)
+src/             Minecraft/loader glue, versioned via Stonecutter comments
+versions/        generated Stonecutter target projects (build output only)
 web/             React + Vite + TS dashboard (from M2/M3)
 api/             OpenAPI spec (spec-first)
 ```
@@ -58,11 +59,20 @@ api/             OpenAPI spec (spec-first)
 ## Commands
 
 ```sh
-pnpm install            # installs commitlint + lefthook (git hooks)
+pnpm install                         # installs commitlint + lefthook (git hooks)
 pnpm exec commitlint --from origin/main   # check commit messages
+
+./gradlew build                      # builds all targets + common tests
+./gradlew :common:test               # core unit tests only
+./gradlew :1.20.1-forge:runServer    # dev server for one target (run/<target>/)
+./gradlew "Set active project to 1.21.1-fabric"   # switch Stonecutter target in the IDE
+./gradlew "Reset active project"     # back to the VCS version (1.20.1-forge) before committing
 ```
 
-Gradle, web and docs commands will be added here as the corresponding milestones land.
+Targets: `1.20.1-forge`, `1.20.1-fabric`, `1.21.1-neoforge`, `1.21.1-fabric`. Versions live in
+`stonecutter.properties.toml`. The Gradle daemon needs JDK 25; targets compile with 17/21.
+**Always commit with the VCS version active** (`1.20.1-forge`), otherwise versioned comments are
+committed in the wrong state.
 
 ## Environment notes (maintainer's dev server)
 
