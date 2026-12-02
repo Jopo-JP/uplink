@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an idea or a mod integration
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed solution
+  - type: input
+    id: mod
+    attributes:
+      label: Mod integration (if any)
+      description: Mod name, Minecraft version and loader
