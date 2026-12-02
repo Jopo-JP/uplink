@@ -6,38 +6,26 @@
 
 ## 0. Status & next steps
 
-**Current state (2026-12-02):** planning finished, M0 files prepared locally, **nothing committed,
-no GitHub repo yet.** The maintainer asked to prepare everything but not to commit.
+**Current state (2026-12-02):** repository [`Jopo-JP/uplink`](https://github.com/Jopo-JP/uplink)
+is public. Initial commits are on `main`; ruleset "Protect main" requires a PR, rebase merge,
+linear history and the `ci-ok` check. Labels, milestones M0–M6 and 36 issues exist (created from
+[`docs/backlog.md`](backlog.md)). Private vulnerability reporting is on.
 
 Open next steps, in order:
 
-1. [ ] Maintainer reviews the prepared files.
-2. [ ] Create public repo `Jopo-JP/uplink` (`gh repo create`), description + topics, disable
-       Discussions/Wiki, allow **rebase merge only**, enable auto-merge, delete branch on merge.
-3. [ ] Initial commits on `main` (small Conventional Commits, see §11): license/readme →
-       agent docs → plan + ADRs → tooling (commitlint, lefthook, renovate) → CI workflows →
-       release-please config.
-4. [ ] Branch protection / ruleset on `main`: require PR, require `ci-ok` check, linear history,
-       no force-push, no bypass. No required reviews.
-5. [ ] Create labels, milestones M0–M6 and issues from [`docs/backlog.md`](backlog.md).
-6. [ ] Create GitHub Project "Roadmap" with field `Category`, add integration ideas.
-7. [ ] Enable private vulnerability reporting (needed by `SECURITY.md`), Renovate app, GitHub
-       Pages (source: Actions).
-8. [ ] Start **M1** (architecture PoC).
+1. [ ] Verify CI on a first PR (this status update is that PR).
+2. [ ] Maintainer installs the Renovate GitHub app (browser).
+3. [ ] Maintainer runs `gh auth refresh -s project`; then create the GitHub Project "Roadmap"
+       with field `Category` from the roadmap ideas in `docs/backlog.md`, then delete
+       `docs/backlog.md`.
+4. [ ] Start **M1** (architecture PoC), beginning with the Stonecutter + Modstitch spike.
 
-Prepared locally (uncommitted): `LICENSE` (holder "Jopo-JP", confirmed), `README.md`,
-`CONTRIBUTING.md`, `SECURITY.md`, `ROADMAP.md`, `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`),
-`docs/plan.md`, `docs/adr/0001–0013`, `docs/backlog.md`, `docs/checklists/singleplayer.md`,
-`.gitignore`, `.gitattributes`, `.editorconfig`, `.node-version`, `package.json` +
-`pnpm-lock.yaml` + `pnpm-workspace.yaml` (commitlint, lefthook), `commitlint.config.mjs`,
-`lefthook.yml`, `renovate.json`, `release-please-config.json`, `.release-please-manifest.json`,
-`.github/` (PR + issue templates, workflows `ci.yml`, `release-please.yml`, `codeql.yml`;
-actionlint clean). Local git hooks are installed via lefthook.
+GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
 Deferred to the milestone that introduces the code:
 - M1: wire the `mod` CI job (Gradle, `setup-gradle` incl. wrapper validation, matrix, smoke
-  tests), the `release-assets` job in `release-please.yml`, `gradle.properties` as release-please `extra-files`,
-  CodeQL `java-kotlin`, Spotless.
+  tests), the `release-assets` job in `release-please.yml`, `gradle.properties` as
+  release-please `extra-files`, CodeQL `java-kotlin`, Spotless.
 - M2: wire `web` and `api` CI jobs (Biome, typecheck, Vitest, Redocly lint, contract tests),
   CodeQL `javascript-typescript`.
 - M6: Pages deploy workflow for the Zudoku site.
