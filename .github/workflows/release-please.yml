@@ -40,7 +40,7 @@ jobs:
           fi
 
   # Builds all JARs for a new release and attaches them. A tag created with GITHUB_TOKEN would
-  # not trigger a separate tag workflow, so this runs here. Wired up in M1.
+  # not trigger a separate tag workflow, so this runs here.
   release-assets:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
@@ -52,9 +52,28 @@ jobs:
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
           persist-credentials: false
-      - name: Build and upload JARs
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+            25
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+      - name: Build all targets
+        run: ./gradlew build --console=plain
+      - name: Upload JARs to the release
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
-          if [ ! -f gradlew ]; then echo "No Gradle build yet (M1); nothing to attach to $TAG."; exit 0; fi
-          echo "::error::Gradle build exists but release-assets is not wired up yet."; exit 1
+          shopt -s nullglob
+          jars=()
+          for f in versions/*/build/libs/uplink-*.jar; do
+            [[ "$f" == *-sources.jar ]] || jars+=("$f")
+          done
+          [ ${#jars[@]} -eq 4 ] || { echo "::error::Expected 4 jars, found ${#jars[@]}"; exit 1; }
+          gh release upload "$TAG" "${jars[@]}" --clobber
