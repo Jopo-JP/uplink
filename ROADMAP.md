@@ -1,7 +1,8 @@
 # Roadmap
 
 Uplink is in early development and not published on Modrinth/CurseForge yet. The detailed plan
-lives in [`docs/plan.md`](docs/plan.md); ideas are tracked in the GitHub Project "Roadmap".
+lives in [`docs/plan.md`](docs/plan.md); ideas are tracked in the GitHub Project
+[Uplink Roadmap](https://github.com/users/Jopo-JP/projects/3).
 
 1. **M0** Foundation: repository, CI, conventions
 2. **M1** Architecture proof of concept on all targets

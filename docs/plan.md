@@ -8,17 +8,14 @@
 
 **Current state (2026-12-02):** repository [`Jopo-JP/uplink`](https://github.com/Jopo-JP/uplink)
 is public. Initial commits are on `main`; ruleset "Protect main" requires a PR, rebase merge,
-linear history and the `ci-ok` check. Labels, milestones M0–M6 and 36 issues exist (created from
-[`docs/backlog.md`](backlog.md)). Private vulnerability reporting is on.
+linear history and the `ci-ok` check. Labels, milestones M0–M6 and 36 issues exist. Roadmap ideas live in the GitHub Project
+[Uplink Roadmap](https://github.com/users/Jopo-JP/projects/3) (field `Category`). Private
+vulnerability reporting is on; CI verified on PR #37.
 
 Open next steps, in order:
 
-1. [ ] Verify CI on a first PR (this status update is that PR).
-2. [ ] Maintainer installs the Renovate GitHub app (browser).
-3. [ ] Maintainer runs `gh auth refresh -s project`; then create the GitHub Project "Roadmap"
-       with field `Category` from the roadmap ideas in `docs/backlog.md`, then delete
-       `docs/backlog.md`.
-4. [ ] Start **M1** (architecture PoC), beginning with the Stonecutter + Modstitch spike.
+1. [ ] Renovate app installed by the maintainer; merge the onboarding PR (#2).
+2. [ ] Start **M1** (architecture PoC), beginning with the Stonecutter + Modstitch spike.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
@@ -216,7 +213,8 @@ singleplayer each world therefore has its own logins and personal settings.
 - CI tests an integration only on the targets where it exists, against the tested mod version.
 - **First and only committed integration: Flux Networks 7.2.1.15** (Forge 1.20.1, installed on the
   production server).
-- Roadmap (GitHub Project "Roadmap", field `Category`), all ideas except Flux:
+- Roadmap ([GitHub Project "Uplink Roadmap"](https://github.com/users/Jopo-JP/projects/3),
+  field `Category`), all ideas except Flux:
   - Energy: Flux Networks, Mekanism, Powah
   - Storage: AE2, Refined Storage, Tom's Simple Storage, Functional Storage, Sophisticated Storage
   - Autocrafting: AE2, RS
