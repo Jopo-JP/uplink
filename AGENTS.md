@@ -17,7 +17,7 @@ strings.
 ## Repository layout (target)
 
 ```
-docs/            plan, ADRs, checklists, backlog (later: Zudoku site)
+docs/            plan, ADRs, checklists (later: Zudoku site)
 common/          pure Java (no Minecraft classes), compiled with --release 17
 <loader/version> thin Minecraft/loader glue per Stonecutter target (from M1)
 web/             React + Vite + TS dashboard (from M2/M3)
