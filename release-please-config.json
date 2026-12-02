@@ -23,7 +23,9 @@
   "packages": {
     ".": {
       "package-name": "uplink",
-      "extra-files": []
+      "extra-files": [
+        { "type": "generic", "path": "stonecutter.properties.toml" }
+      ]
     }
   }
 }
