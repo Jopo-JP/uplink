@@ -6,11 +6,16 @@ import io.github.jopojp.uplink.core.UplinkInfo;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 @Mod(UplinkInfo.MOD_ID)
 public final class UplinkNeoForge {
     public UplinkNeoForge(IEventBus modEventBus, ModContainer container) {
         UplinkMod.init("neoforge");
+        NeoForge.EVENT_BUS.addListener((ServerStartingEvent event) -> UplinkMod.onServerStarting(event.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> UplinkMod.onServerStopped(event.getServer()));
     }
 }
 *///?}
