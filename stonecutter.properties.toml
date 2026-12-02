@@ -1,0 +1,32 @@
+# Centralised mod and dependency versions per Stonecutter target.
+# See https://stonecutter.kikugie.dev/wiki/config/properties
+mod.id = "uplink"
+mod.name = "Uplink"
+mod.group = "io.github.jopojp.uplink"
+mod.version = "0.0.0" # x-release-please-version
+mod.description = "Web dashboard and HTTP API for your Minecraft server."
+
+deps.fabric_loader = "0.20.1"
+loomx.loom_version = "1.19.7"
+
+["1.20.1"]
+mod.mc_releases = ["1.20.1"]
+
+[forge."1.20.1"]
+mod.mc_compat = "[1.20.1]"
+deps.forge = "1.20.1-47.4.29"
+
+[fabric."1.20.1"]
+mod.mc_compat = "1.20.1"
+deps.fabric_api = "0.92.12+1.20.1"
+
+["1.21.1"]
+mod.mc_releases = ["1.21", "1.21.1"]
+
+[neoforge."1.21.1"]
+mod.mc_compat = "[1.21, 1.21.1]"
+deps.neoforge = "21.1.268"
+
+[fabric."1.21.1"]
+mod.mc_compat = ">=1.21 <=1.21.1"
+deps.fabric_api = "0.116.18+1.21.1"
