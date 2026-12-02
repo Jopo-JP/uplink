@@ -1,0 +1,29 @@
+# Gradle / Java
+.gradle/
+build/
+out/
+*.class
+run/
+runs/
+logs/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+
+# Node
+node_modules/
+dist/
+.pnpm-store/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uplink secrets (never commit)
+instance.key
+
+# Local Claude settings
+.claude/settings.local.json
