@@ -90,12 +90,14 @@ jobs:
           filters: |
             mod:
               - 'common/**'
-              - 'versions/**'
               - 'src/**'
-              - '*.gradle*'
+              - '*.gradle.kts'
+              - 'stonecutter.properties.toml'
               - 'gradle/**'
               - 'gradle.properties'
+              - 'gradlew'
               - 'api/**'
+              - '.github/workflows/ci.yml'
             web:
               - 'web/**'
               - 'api/**'
@@ -104,7 +106,7 @@ jobs:
             api:
               - 'api/**'
 
-  # Placeholder jobs. They become real in M1 (mod) and M2 (web, api).
+  # web and api are placeholders until M2.
   mod:
     name: Mod build and tests
     needs: changes
@@ -114,10 +116,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build
-        run: |
-          if [ ! -f gradlew ]; then echo "No Gradle build yet (M1)."; exit 0; fi
-          echo "::error::Gradle build exists but CI job is not wired up yet."; exit 1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          # 17/21 for the targets, 25 for the Gradle daemon (Stonecutter 0.10).
+          java-version: |
+            17
+            21
+            25
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Build all targets
+        run: ./gradlew build --console=plain
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uplink-jars
+          path: |
+            versions/*/build/libs/uplink-*.jar
+            !versions/*/build/libs/*-sources.jar
+          if-no-files-found: error
+          retention-days: 14
 
   web:
     name: Web lint, typecheck and build
