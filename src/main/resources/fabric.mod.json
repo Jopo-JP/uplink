@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "${description}",
+  "authors": ["Jopo-JP"],
+  "contact": {
+    "homepage": "https://github.com/Jopo-JP/uplink",
+    "sources": "https://github.com/Jopo-JP/uplink",
+    "issues": "https://github.com/Jopo-JP/uplink/issues"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["io.github.jopojp.uplink.loader.UplinkFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "fabric-api-base": "*",
+    "fabric-lifecycle-events-v1": "*"
+  }
+}
