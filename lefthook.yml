@@ -1,0 +1,14 @@
+# Git hooks. Installed automatically by `pnpm install` (prepare script).
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  commands:
+    no-fixup-on-main:
+      run: |
+        if git log --format=%s origin/main..HEAD 2>/dev/null | grep -qE '^(fixup|squash|amend)! '; then
+          echo "Branch contains fixup!/squash! commits. Run: git rebase -i --autosquash main" >&2
+          if [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ]; then exit 1; fi
+        fi
