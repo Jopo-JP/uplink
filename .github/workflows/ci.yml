@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Dispatched by release-please.yml for the release PR branch (GITHUB_TOKEN-created PRs do not
+  # trigger pull_request workflows). Runs the full pipeline.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  commitlint:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Determine commit range
+        id: range
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            echo "base=$BASE_SHA" >> "$GITHUB_OUTPUT"; echo "head=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=$(git merge-base origin/main HEAD)" >> "$GITHUB_OUTPUT"
+            echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Lint every commit
+        env:
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+      - name: Reject fixup commits
+        env:
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
+          IS_DRAFT: ${{ github.event.pull_request.draft == true }}
+        run: |
+          if [ "$IS_DRAFT" = "false" ] && \
+             git log --format=%s "$BASE_SHA..$HEAD_SHA" | grep -qE '^(fixup|squash|amend)! '; then
+            echo "::error::Squash fixup commits before marking the PR ready (git rebase -i --autosquash)."
+            exit 1
+          fi
+
+  changes:
+    name: Detect changes
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      mod: ${{ steps.full.outputs.full == 'true' || steps.filter.outputs.mod == 'true' }}
+      web: ${{ steps.full.outputs.full == 'true' || steps.filter.outputs.web == 'true' }}
+      api: ${{ steps.full.outputs.full == 'true' || steps.filter.outputs.api == 'true' }}
+    steps:
+      - id: full
+        name: Release PRs and dispatched runs run everything
+        env:
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch || "$HEAD_REF" == release-please--* ]]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.full.outputs.full != 'true'
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: steps.full.outputs.full != 'true'
+        id: filter
+        with:
+          filters: |
+            mod:
+              - 'common/**'
+              - 'versions/**'
+              - 'src/**'
+              - '*.gradle*'
+              - 'gradle/**'
+              - 'gradle.properties'
+              - 'api/**'
+            web:
+              - 'web/**'
+              - 'api/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+            api:
+              - 'api/**'
+
+  # Placeholder jobs. They become real in M1 (mod) and M2 (web, api).
+  mod:
+    name: Mod build and tests
+    needs: changes
+    if: needs.changes.outputs.mod == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          if [ ! -f gradlew ]; then echo "No Gradle build yet (M1)."; exit 0; fi
+          echo "::error::Gradle build exists but CI job is not wired up yet."; exit 1
+
+  web:
+    name: Web lint, typecheck and build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          if [ ! -d web ]; then echo "No web UI yet (M2)."; exit 0; fi
+          echo "::error::Web UI exists but CI job is not wired up yet."; exit 1
+
+  api:
+    name: OpenAPI lint
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint
+        run: |
+          if [ ! -d api ]; then echo "No OpenAPI spec yet (M2)."; exit 0; fi
+          echo "::error::OpenAPI spec exists but CI job is not wired up yet."; exit 1
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [commitlint, changes, mod, web, api]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "::error::A required job ended with '$r'."; exit 1 ;;
+            esac
+          done
