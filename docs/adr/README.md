@@ -6,7 +6,7 @@ Lightweight ADRs (context → decision → consequences). Status is one of `prop
 | # | Title | Status |
 | --- | --- | --- |
 | [0001](0001-record-decisions.md) | Record architecture decisions | accepted |
-| [0002](0002-multi-loader-build.md) | Multi-loader / multi-version build | proposed (until M1) |
+| [0002](0002-multi-loader-build.md) | Multi-loader / multi-version build | accepted |
 | [0003](0003-server-side-mod.md) | Server-side mod on the logical server | accepted |
 | [0004](0004-embedded-web-server.md) | Embedded web server and hosting | accepted |
 | [0005](0005-api-style.md) | REST + SSE, spec-first OpenAPI | accepted |
