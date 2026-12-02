@@ -12,10 +12,12 @@ linear history and the `ci-ok` check. Labels, milestones M0–M6 and 36 issues e
 [Uplink Roadmap](https://github.com/users/Jopo-JP/projects/3) (field `Category`). Private
 vulnerability reporting is on; CI verified on PR #37.
 
+**M0 Foundation is complete.** Renovate (Mend, Community plan, interactive mode) is active;
+there is no onboarding PR because `renovate.json` already exists.
+
 Open next steps, in order:
 
-1. [ ] Renovate app installed by the maintainer; merge the onboarding PR (#2).
-2. [ ] Start **M1** (architecture PoC), beginning with the Stonecutter + Modstitch spike.
+1. [ ] Start **M1** (architecture PoC) with the Stonecutter + Modstitch spike (#4).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
