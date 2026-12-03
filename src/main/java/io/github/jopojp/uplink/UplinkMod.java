@@ -11,6 +11,8 @@ import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.http.ApiRoutes;
 import io.github.jopojp.uplink.core.http.ApiServices;
+import io.github.jopojp.uplink.core.http.EventHub;
+import io.github.jopojp.uplink.core.http.LiveEvents;
 import io.github.jopojp.uplink.core.http.Router;
 import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
@@ -65,6 +67,7 @@ public final class UplinkMod {
     /** Replaced on every server start, so a new singleplayer world starts with fresh numbers. */
     private static volatile TickStats tickStats = new TickStats();
     private static volatile WebServer webServer;
+    private static volatile EventHub events;
     private static volatile String webServerUrl;
 
     private UplinkMod() {}
@@ -163,13 +166,16 @@ public final class UplinkMod {
         Authenticator authenticator = worldAccess.sessions()
                 .<Authenticator>map(sessions -> new SessionAuthenticator(sessions, authorizer::isAdmin))
                 .orElse(Authenticator.none());
+        EventHub hub = new EventHub();
+        LiveEvents.start(hub, tickStats);
         Router router = ApiRoutes.create(
                 authenticator,
                 authorizer,
                 web.requestGuard(),
-                new ApiServices(tickStats, worldAccess.sessions(), worldAccess.login(), authorizer::isAdmin));
+                new ApiServices(tickStats, worldAccess.sessions(), worldAccess.login(), authorizer::isAdmin, hub));
         try {
             webServer = WebServers.start(config, router);
+            events = hub;
             webServerUrl = "http://" + config.bind() + ":" + webServer.port();
             LOGGER.info("Web server listening on {}", webServerUrl);
             web.publicUrl().ifPresent(url -> LOGGER.info("Public URL: {}", url));
@@ -183,11 +189,18 @@ public final class UplinkMod {
             }
         } catch (WebServerUnavailableException e) {
             // The game keeps running without the web server.
+            hub.close();
             LOGGER.error("Web server not started: {}", e.getMessage());
         }
     }
 
     private static void stopWebServer() {
+        EventHub hub = events;
+        if (hub != null) {
+            // Close open event streams first, so the web server can stop without waiting.
+            hub.close();
+            events = null;
+        }
         if (webServer != null) {
             webServerUrl = null;
             webServer.stop();

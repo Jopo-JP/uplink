@@ -43,10 +43,14 @@ class SessionFlowTest {
     private AdminGrants grants;
     private Sessions sessions;
     private final LoginChallenges login = new LoginChallenges(Clock.systemUTC());
+    private final TickStats ticks = new TickStats();
+    private EventHub events;
     private WebServer server;
 
     @BeforeEach
     void start() throws Exception {
+        events = new EventHub();
+        LiveEvents.start(events, ticks);
         grants = AdminGrants.load(dir.resolve("admins.json"), Runnable::run);
         SessionStore store = SessionStore.load(dir.resolve("sessions.json"), Runnable::run);
         sessions = new Sessions(store, new SecretHasher(InstanceKey.generate(), KeyPurpose.SESSION), Clock.systemUTC());
@@ -55,12 +59,13 @@ class SessionFlowTest {
                 new SessionAuthenticator(sessions, authorizer::isAdmin),
                 authorizer,
                 RequestGuard.local(),
-                new ApiServices(new TickStats(), Optional.of(sessions), Optional.of(login), authorizer::isAdmin));
+                new ApiServices(ticks, Optional.of(sessions), Optional.of(login), authorizer::isAdmin, events));
         server = WebServers.start(WebServerConfig.defaults().withPort(0), router);
     }
 
     @AfterEach
     void stop() {
+        events.close();
         server.stop();
     }
 
@@ -183,5 +188,38 @@ class SessionFlowTest {
         assertEquals(429, limited.statusCode());
         assertTrue(limited.headers().firstValue("Retry-After").isPresent());
         ApiContract.assertMatches("POST", "/api/v1/login/challenges", limited);
+    }
+
+    @Test
+    void logoutClosesTheEventStream() throws Exception {
+        String secret = sessions.issue(ALEX, false);
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/api/v1/events"))
+                .header("Cookie", "uplink_session=" + secret)
+                .build();
+        HttpResponse<java.io.InputStream> stream = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        assertEquals(200, stream.statusCode());
+        java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(stream.body(), java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("retry: 5000", reader.readLine());
+
+        assertEquals(204, send("DELETE", "/api/v1/session", secret).statusCode());
+
+        // After revocation no further events arrive and the server ends the stream.
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        String line;
+        int events = 0;
+        while ((line = reader.readLine()) != null) {
+            if (line.startsWith("event:")) {
+                events++;
+            }
+            assertTrue(System.nanoTime() < deadline, "stream was not closed after logout");
+        }
+        assertTrue(events <= 2, "at most the events queued before logout: " + events);
+        assertEquals(0, this.events.connectionCount());
+    }
+
+    @Test
+    void anonymousEventStreamIsRejected() throws Exception {
+        assertEquals(401, send("GET", "/api/v1/events", null).statusCode());
     }
 }

@@ -14,14 +14,17 @@ import java.util.function.Predicate;
  * @param sessions empty when logins are unavailable (no instance key)
  * @param login login codes; empty when logins are unavailable
  * @param isAdmin the current admin check (operator level 4 and grant)
+ * @param events open event streams
  */
 public record ApiServices(
         TickStats tickStats,
         Optional<Sessions> sessions,
         Optional<LoginChallenges> login,
-        Predicate<Principal> isAdmin) {
+        Predicate<Principal> isAdmin,
+        EventHub events) {
     public ApiServices {
         Objects.requireNonNull(tickStats, "tickStats");
+        Objects.requireNonNull(events, "events");
         Objects.requireNonNull(sessions, "sessions");
         Objects.requireNonNull(login, "login");
         Objects.requireNonNull(isAdmin, "isAdmin");

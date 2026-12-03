@@ -71,6 +71,12 @@ final class ApiContract {
         return result;
     }
 
+    /** Whether the operation answers with a {@code text/event-stream} (checked separately). */
+    static boolean isEventStream(String method, String path) {
+        return DOCUMENT.at("/paths/" + escape(path) + "/" + method.toLowerCase(Locale.ROOT) + "/responses/200/content")
+                .has("text/event-stream");
+    }
+
     /** Asserts that {@code response} to {@code method path} is documented and matches its schema. */
     static void assertMatches(String method, String path, HttpResponse<String> response) {
         String operationPointer = "/paths/" + escape(path) + "/" + method.toLowerCase(Locale.ROOT);
