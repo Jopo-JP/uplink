@@ -8,9 +8,9 @@
 #
 # Starts a server with the jar and checks: /uplink and /uplink status (incl. TPS) via RCON;
 # inside the container GET /api/v1/health, that /api/v1/server/tick needs a login and that an
-# unknown Host header is rejected; admin
-# grant/revoke and world/uplink/admins.json; the default config/uplink.json; the instance key
-# (mode 600, never logged). Then stops the server and checks the shutdown log.
+# unknown Host header is rejected; admin grant/revoke and world/uplink/admins.json; the session
+# store's key fingerprint and /uplink sessions revoke; the default config/uplink.json; the
+# instance key (mode 600, never logged). Then stops the server and checks the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -115,6 +115,12 @@ grep -q '"name": "smoketester"' <<<"$(docker exec "$name" cat /data/world/uplink
 revoked=$(rcon uplink admin revoke smoketester)
 [[ "$revoked" == *"Revoked the Uplink admin role from smoketester"* ]] || fail "admin revoke returned: $revoked"
 echo "admin grant/revoke -> ok"
+
+sessions=$(docker exec "$name" cat /data/world/uplink/sessions.json 2>/dev/null || true)
+grep -q '"keyFingerprint": "' <<<"$sessions" || fail "world/uplink/sessions.json has no key fingerprint: $sessions"
+loggedOut=$(rcon uplink sessions revoke smoketester)
+[[ "$loggedOut" == *"Logged out 0 browser(s) of smoketester"* ]] || fail "sessions revoke returned: $loggedOut"
+echo "sessions -> fingerprint recorded, revoke ok"
 
 config=$(docker exec "$name" cat /data/config/uplink.json 2>/dev/null || true)
 grep -q '"schemaVersion": 1' <<<"$config" || fail "config/uplink.json was not written: $config"
