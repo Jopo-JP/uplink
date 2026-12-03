@@ -73,9 +73,7 @@ final class JdkWebServer implements WebServer {
         for (Map.Entry<String, List<String>> entry :
                 exchange.getRequestHeaders().entrySet()) {
             if (!entry.getValue().isEmpty()) {
-                headers.put(
-                        entry.getKey().toLowerCase(Locale.ROOT),
-                        entry.getValue().get(0));
+                headers.put(entry.getKey().toLowerCase(Locale.ROOT), String.join(", ", entry.getValue()));
             }
         }
         String declared = headers.get("content-length");

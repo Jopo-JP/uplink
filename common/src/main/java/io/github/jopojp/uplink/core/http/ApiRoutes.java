@@ -7,8 +7,8 @@ package io.github.jopojp.uplink.core.http;
 public final class ApiRoutes {
     private ApiRoutes() {}
 
-    public static Router create(Authorizer authorizer, ApiServices services) {
-        Router router = new Router(authorizer);
+    public static Router create(Authorizer authorizer, RequestGuard guard, ApiServices services) {
+        Router router = new Router(authorizer, guard);
         SystemRoutes.register(router);
         ServerRoutes.register(router, services);
         return router;

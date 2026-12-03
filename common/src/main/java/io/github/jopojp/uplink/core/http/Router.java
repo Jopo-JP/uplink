@@ -9,8 +9,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Maps method and exact path to a handler. Every route declares its {@link Access}; the
- * {@link Authorizer} is checked before the handler runs (default-deny).
+ * Maps method and exact path to a handler. Every request first passes the {@link RequestGuard}
+ * (Host, CSRF, trusted proxies). Every route declares its {@link Access}; the {@link Authorizer} is
+ * checked before the handler runs (default-deny).
  */
 public final class Router {
     private static final Logger LOGGER = LoggerFactory.getLogger(Router.class);
@@ -21,10 +22,12 @@ public final class Router {
     public record RouteInfo(String method, String path, Access access) {}
 
     private final Authorizer authorizer;
+    private final RequestGuard guard;
     private final Map<String, Map<String, Route>> routes = new LinkedHashMap<>();
 
-    public Router(Authorizer authorizer) {
+    public Router(Authorizer authorizer, RequestGuard guard) {
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
+        this.guard = Objects.requireNonNull(guard, "guard");
     }
 
     public synchronized Router add(String method, String path, Access access, Handler handler) {
@@ -47,7 +50,12 @@ public final class Router {
         return List.copyOf(result);
     }
 
-    public Response dispatch(Request request) {
+    public Response dispatch(Request incoming) {
+        RequestGuard.Result checked = guard.check(incoming);
+        if (checked.rejection().isPresent()) {
+            return checked.rejection().get();
+        }
+        Request request = incoming.withClient(checked.client());
         Map<String, Route> byMethod;
         synchronized (this) {
             byMethod = routes.get(request.path());

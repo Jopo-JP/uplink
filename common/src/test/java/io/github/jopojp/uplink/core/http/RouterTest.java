@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class RouterTest {
     private static Request get(String path) {
-        return new Request("GET", path, Map.of(), new byte[0], "127.0.0.1");
+        return new Request("GET", path, Map.of("host", "localhost"), new byte[0], "127.0.0.1");
     }
 
     private static String body(Response response) {
@@ -20,7 +20,7 @@ class RouterTest {
 
     @Test
     void dispatchesPublicRoute() {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
         router.add("GET", "/api/v1/health", Access.PUBLIC, request -> Response.json(200, Map.of("status", "ok")));
 
         Response response = router.dispatch(get("/api/v1/health"));
@@ -31,7 +31,7 @@ class RouterTest {
 
     @Test
     void unknownPathIsProblemNotFound() {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
 
         Response response = router.dispatch(get("/api/v1/nope"));
 
@@ -42,10 +42,15 @@ class RouterTest {
 
     @Test
     void wrongMethodIsMethodNotAllowedWithAllowHeader() {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
         router.add("GET", "/api/v1/health", Access.PUBLIC, request -> Response.json(200, Map.of()));
 
-        Response response = router.dispatch(new Request("POST", "/api/v1/health", Map.of(), new byte[0], "127.0.0.1"));
+        Response response = router.dispatch(new Request(
+                "POST",
+                "/api/v1/health",
+                Map.of("host", "localhost", "origin", "http://localhost", "x-uplink-csrf", "1"),
+                new byte[0],
+                "127.0.0.1"));
 
         assertEquals(405, response.status());
         assertEquals("GET", response.headers().get("Allow"));
@@ -53,7 +58,7 @@ class RouterTest {
 
     @Test
     void nonPublicRoutesAreDeniedByDefault() {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
         router.add("GET", "/api/v1/admin", Access.ADMIN, request -> Response.json(200, Map.of()));
 
         Response response = router.dispatch(get("/api/v1/admin"));
@@ -63,14 +68,14 @@ class RouterTest {
 
     @Test
     void routeWithoutAccessIsRejectedAtRegistration() {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
 
         assertThrows(NullPointerException.class, () -> router.add("GET", "/x", null, request -> null));
     }
 
     @Test
     void duplicateRouteIsRejected() {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
         router.add("GET", "/x", Access.PUBLIC, request -> Response.json(200, Map.of()));
 
         assertThrows(
@@ -80,7 +85,7 @@ class RouterTest {
 
     @Test
     void handlerExceptionBecomesInternalServerErrorWithoutDetails() {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
         router.add("GET", "/boom", Access.PUBLIC, request -> {
             throw new IllegalStateException("secret internals");
         });
@@ -93,7 +98,7 @@ class RouterTest {
 
     @Test
     void listsRegisteredRoutesWithTheirAccess() {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
         router.add("GET", "/a", Access.PUBLIC, request -> Response.json(200, Map.of()));
         router.add("POST", "/a", Access.ADMIN, request -> Response.json(200, Map.of()));
 

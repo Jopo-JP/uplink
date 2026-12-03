@@ -11,6 +11,7 @@ import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.http.ApiRoutes;
 import io.github.jopojp.uplink.core.http.ApiServices;
 import io.github.jopojp.uplink.core.http.Authorizer;
+import io.github.jopojp.uplink.core.http.RequestGuard;
 import io.github.jopojp.uplink.core.http.Router;
 import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
@@ -161,7 +162,7 @@ public final class UplinkMod {
         // Sessions come with #15; until then every request is anonymous.
         Authorizer authorizer =
                 new RoleAuthorizer(Authenticator.none(), adminAccess.operators(), adminAccess.grants());
-        Router router = ApiRoutes.create(authorizer, new ApiServices(tickStats));
+        Router router = ApiRoutes.create(authorizer, RequestGuard.local(), new ApiServices(tickStats));
         try {
             webServer = WebServers.start(config, router);
             webServerUrl = "http://" + config.bind() + ":" + webServer.port();
