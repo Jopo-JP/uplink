@@ -17,15 +17,15 @@ there is no onboarding PR because `renovate.json` already exists.
 
 **M1 Architecture PoC is in progress.** Done: build spike with Stonecutter 0.10 and per-loader
 scripts (#4, ADR 0002), Spotless for `common/` (#5), lifecycle on the logical server (#6),
-embedded JDK HTTP server with `GET /api/v1/health` and Redocly lint in CI (#7; verified on all
-four dev servers).
+embedded JDK HTTP server with `GET /api/v1/health` and Redocly lint in CI (#7), `/uplink`
+command with Uplink's own permission check (#8). All four targets verified in
+`itzg/minecraft-server` (`/uplink`, `/uplink status` via RCON, health endpoint, clean stop).
 
 Open next steps, in order:
 
-1. [ ] `/uplink` command with its own permission check (#8).
-2. [ ] Dedicated-server smoke tests per target in CI via `itzg/minecraft-server`, CodeQL
+1. [ ] Dedicated-server smoke tests per target in CI via `itzg/minecraft-server`, CodeQL
    `java-kotlin` (#9).
-3. [ ] Run the singleplayer checklist (#10), then close M1.
+2. [ ] Run the singleplayer checklist (#10), then close M1.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
