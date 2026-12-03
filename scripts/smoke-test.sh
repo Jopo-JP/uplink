@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Dedicated-server smoke test for one Stonecutter target in itzg/minecraft-server.
+#
+# Usage: scripts/smoke-test.sh <target> <jar> [image]
+#   target  e.g. 1.20.1-forge, 1.21.1-fabric
+#   jar     the built Uplink jar for that target
+#   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
+#
+# Starts a server with the jar, checks /uplink and /uplink status via RCON and
+# GET /api/v1/health inside the container, then stops the server and checks the shutdown log.
+# Loader and dependency versions come from stonecutter.properties.toml.
+set -euo pipefail
+
+target=${1:?target}
+jar=${2:?jar}
+mc=${target%%-*}
+loader=${target#*-}
+image=${3:-}
+if [ -z "$image" ]; then
+  case "$mc" in
+    1.20.*) image=itzg/minecraft-server:java17 ;;
+    *) image=itzg/minecraft-server:java21 ;;
+  esac
+fi
+name="uplink-smoke-$target"
+root=$(cd "$(dirname "$0")/.." && pwd)
+
+# prop <path>: value from stonecutter.properties.toml, e.g. prop forge/1.20.1/deps/forge
+prop() {
+  python3 - "$root/stonecutter.properties.toml" "$1" <<'PY'
+import sys, tomllib
+node = tomllib.load(open(sys.argv[1], "rb"))
+for part in sys.argv[2].split("/"):
+    node = node[part]
+print(node)
+PY
+}
+
+env=(-e EULA=TRUE -e ONLINE_MODE=FALSE -e LEVEL_TYPE=FLAT -e MEMORY=2G -e VERSION="$mc")
+case "$loader" in
+  forge)
+    forge=$(prop "forge/$mc/deps/forge")
+    env+=(-e TYPE=FORGE -e FORGE_VERSION="${forge#"$mc"-}") ;;
+  neoforge)
+    env+=(-e TYPE=NEOFORGE -e NEOFORGE_VERSION="$(prop "neoforge/$mc/deps/neoforge")") ;;
+  fabric)
+    env+=(-e TYPE=FABRIC -e FABRIC_LOADER_VERSION="$(prop deps/fabric_loader)"
+      -e MODRINTH_PROJECTS="fabric-api:$(prop "fabric/$mc/deps/fabric_api")") ;;
+  *) echo "unknown loader: $loader" >&2; exit 2 ;;
+esac
+
+fail() {
+  echo "::error::$target: $1"
+  docker logs "$name" 2>&1 | tail -n 150 || true
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  exit 1
+}
+
+docker rm -f "$name" >/dev/null 2>&1 || true
+echo "Starting $target in $image"
+docker run -d --name "$name" "${env[@]}" \
+  -v "$(realpath "$jar"):/mods/$(basename "$jar"):ro" "$image" >/dev/null
+
+started=$(timeout 900 bash -c "docker logs -f '$name' 2>&1 | grep -m1 -E 'Done \\(|Exception in server tick loop|Crash report|Failed to start'" || true)
+case "$started" in
+  *"Done ("*) echo "Server started" ;;
+  *) fail "server did not start: ${started:-container exited or timed out}" ;;
+esac
+
+rcon() { docker exec "$name" rcon-cli "$@" | sed 's/\x1b\[[0-9;]*m//g'; }
+
+info=$(rcon uplink)
+echo "/uplink -> $info"
+[[ "$info" == "Uplink "*"(Minecraft $mc"* ]] || fail "/uplink returned: $info"
+
+status=$(rcon uplink status)
+echo "/uplink status -> $status"
+[[ "$status" == *"Web server: listening on http://127.0.0.1:25580"* ]] || fail "/uplink status returned: $status"
+
+health=$(docker exec "$name" bash -c 'exec 3<>/dev/tcp/127.0.0.1/25580
+printf "GET /api/v1/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3
+cat <&3' | tr -d '\r')
+echo "health -> $(head -n1 <<<"$health") $(tail -n1 <<<"$health")"
+[[ "$(head -n1 <<<"$health")" == "HTTP/1.1 200 OK" ]] || fail "health status: $(head -n1 <<<"$health")"
+[[ "$(tail -n1 <<<"$health")" == '{"status":"ok"}' ]] || fail "health body: $(tail -n1 <<<"$health")"
+
+docker stop -t 120 "$name" >/dev/null
+logs=$(docker logs "$name" 2>&1)
+grep -q "Uplink stopped" <<<"$logs" || fail "no 'Uplink stopped' in the shutdown log"
+if grep -nE '\[uplink[^]]*/(ERROR|WARN)\]|ERROR\]: .*[Uu]plink' <<<"$logs"; then
+  fail "Uplink logged warnings or errors"
+fi
+docker rm "$name" >/dev/null
+echo "Smoke test passed: $target"
