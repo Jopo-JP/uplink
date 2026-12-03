@@ -8,6 +8,7 @@ import io.github.jopojp.uplink.core.command.CommandAccess;
 import io.github.jopojp.uplink.core.command.CommandPermissions;
 import io.github.jopojp.uplink.core.command.CommandSender;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
+import io.github.jopojp.uplink.core.server.WorldSnapshot;
 import java.util.Locale;
 import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
@@ -65,6 +66,22 @@ public final class UplinkCommand {
                             });
                             context.getSource().sendSuccess(() -> Component.literal("Web server: " + web), false);
                             context.getSource().sendSuccess(() -> Component.literal(tps), false);
+                            WorldSnapshot world = UplinkMod.world();
+                            String players = String.format(
+                                    Locale.ROOT, "Players: %d/%d", world.players().size(), world.maxPlayers());
+                            context.getSource().sendSuccess(() -> Component.literal(players), false);
+                            for (WorldSnapshot.Dimension dimension : world.dimensions()) {
+                                String line = String.format(
+                                        Locale.ROOT,
+                                        "%s: %d chunks, %d entities, tick %s",
+                                        dimension.id(),
+                                        dimension.loadedChunks(),
+                                        dimension.entities(),
+                                        dimension.tickMsMean10s() == null
+                                                ? "-"
+                                                : String.format(Locale.ROOT, "%.1f ms", dimension.tickMsMean10s()));
+                                context.getSource().sendSuccess(() -> Component.literal(line), false);
+                            }
                             return 1;
                         }))
                 .then(AdminCommand.node())
