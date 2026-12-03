@@ -4,13 +4,14 @@ package io.github.jopojp.uplink.loader;
 /*import io.github.jopojp.uplink.UplinkMod;
 import io.github.jopojp.uplink.command.UplinkCommand;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 
 public final class UplinkFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        UplinkMod.init("fabric");
+        UplinkMod.init("fabric", FabricLoader.getInstance().getConfigDir());
         ServerLifecycleEvents.SERVER_STARTING.register(UplinkMod::onServerStarting);
         ServerLifecycleEvents.SERVER_STOPPED.register(UplinkMod::onServerStopped);
         CommandRegistrationCallback.EVENT.register(
