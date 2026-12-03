@@ -73,7 +73,10 @@ rcon() { docker exec "$name" rcon-cli "$@" | sed 's/\x1b\[[0-9;]*m//g'; }
 
 info=$(rcon uplink)
 echo "/uplink -> $info"
-[[ "$info" == "Uplink "*"(Minecraft $mc"* ]] || fail "/uplink returned: $info"
+version=$(basename "$jar")
+version=${version#uplink-}
+version=${version%%+*}
+[[ "$info" == "Uplink $version (Minecraft $mc"* ]] || fail "/uplink returned: $info (expected version $version)"
 
 status=$(rcon uplink status)
 echo "/uplink status -> $status"
