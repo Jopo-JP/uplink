@@ -11,7 +11,13 @@ public final class ApiRoutes {
 
     public static Router create(
             Authenticator authenticator, Authorizer authorizer, RequestGuard guard, ApiServices services) {
-        Router router = new Router(authenticator, authorizer, guard);
+        return create(authenticator, authorizer, guard, services, WebUi.none());
+    }
+
+    /** @param webUi the bundled web UI, served for paths outside {@code /api/} */
+    public static Router create(
+            Authenticator authenticator, Authorizer authorizer, RequestGuard guard, ApiServices services, WebUi webUi) {
+        Router router = new Router(authenticator, authorizer, guard, webUi);
         SystemRoutes.register(router);
         ServerRoutes.register(router, services);
         SessionRoutes.register(router, services);

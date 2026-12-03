@@ -142,12 +142,20 @@ final class JdkWebServer implements WebServer {
     private static void setHeaders(HttpExchange exchange, Response response) {
         var responseHeaders = exchange.getResponseHeaders();
         if (response.contentType() != null) {
-            responseHeaders.set("Content-Type", response.contentType() + "; charset=utf-8");
+            String type = response.contentType();
+            responseHeaders.set("Content-Type", isText(type) ? type + "; charset=utf-8" : type);
         }
         responseHeaders.set("X-Content-Type-Options", "nosniff");
+        responseHeaders.set("X-Frame-Options", "DENY");
+        responseHeaders.set("Referrer-Policy", "no-referrer");
+        // Responses override this where caching is safe (hashed UI assets).
         responseHeaders.set("Cache-Control", "no-store");
         response.headers().forEach(responseHeaders::set);
         response.cookies().forEach(cookie -> responseHeaders.add("Set-Cookie", cookie));
+    }
+
+    private static boolean isText(String type) {
+        return type.startsWith("text/") || type.endsWith("json") || type.equals("image/svg+xml");
     }
 
     private static void write(HttpExchange exchange, Response response) throws IOException {
