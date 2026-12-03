@@ -1,0 +1,61 @@
+package io.github.jopojp.uplink.core.http;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Maps method and exact path to a handler. Every route declares its {@link Access}; the
+ * {@link Authorizer} is checked before the handler runs (default-deny).
+ */
+public final class Router {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Router.class);
+
+    private record Route(Access access, Handler handler) {}
+
+    private final Authorizer authorizer;
+    private final Map<String, Map<String, Route>> routes = new LinkedHashMap<>();
+
+    public Router(Authorizer authorizer) {
+        this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
+    }
+
+    public synchronized Router add(String method, String path, Access access, Handler handler) {
+        Objects.requireNonNull(method, "method");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(access, "access");
+        Objects.requireNonNull(handler, "handler");
+        Map<String, Route> byMethod = routes.computeIfAbsent(path, p -> new LinkedHashMap<>());
+        if (byMethod.putIfAbsent(method, new Route(access, handler)) != null) {
+            throw new IllegalStateException("Route already registered: " + method + " " + path);
+        }
+        return this;
+    }
+
+    public Response dispatch(Request request) {
+        Map<String, Route> byMethod;
+        synchronized (this) {
+            byMethod = routes.get(request.path());
+            byMethod = byMethod == null ? null : Map.copyOf(byMethod);
+        }
+        if (byMethod == null) {
+            return Response.problem(404, "Not Found");
+        }
+        Route route = byMethod.get(request.method());
+        if (route == null) {
+            return Response.problem(405, "Method Not Allowed")
+                    .withHeader("Allow", String.join(", ", byMethod.keySet()));
+        }
+        if (!authorizer.permits(route.access(), request)) {
+            return Response.problem(401, "Unauthorized");
+        }
+        try {
+            return route.handler().handle(request);
+        } catch (Exception e) {
+            LOGGER.error("Unhandled error for {} {}", request.method(), request.path(), e);
+            return Response.problem(500, "Internal Server Error");
+        }
+    }
+}
