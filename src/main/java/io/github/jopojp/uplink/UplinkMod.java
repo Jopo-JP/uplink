@@ -3,6 +3,13 @@ package io.github.jopojp.uplink;
 import io.github.jopojp.uplink.core.ServerKind;
 import io.github.jopojp.uplink.core.UplinkInfo;
 import io.github.jopojp.uplink.core.UplinkLifecycle;
+import io.github.jopojp.uplink.core.http.Authorizer;
+import io.github.jopojp.uplink.core.http.Router;
+import io.github.jopojp.uplink.core.http.SystemRoutes;
+import io.github.jopojp.uplink.core.http.WebServer;
+import io.github.jopojp.uplink.core.http.WebServerConfig;
+import io.github.jopojp.uplink.core.http.WebServerUnavailableException;
+import io.github.jopojp.uplink.core.http.WebServers;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,13 +29,17 @@ public final class UplinkMod {
         @Override
         public void onStart(ServerKind kind) {
             LOGGER.info("{} starting on {} server", UplinkInfo.NAME, kind.name().toLowerCase(java.util.Locale.ROOT));
+            startWebServer();
         }
 
         @Override
         public void onStop() {
+            stopWebServer();
             LOGGER.info("{} stopped", UplinkInfo.NAME);
         }
     });
+
+    private static WebServer webServer;
 
     private UplinkMod() {}
 
@@ -42,5 +53,35 @@ public final class UplinkMod {
 
     public static void onServerStopped(MinecraftServer server) {
         LIFECYCLE.serverStopped();
+    }
+
+    // TODO(#11): read settings from config/uplink.json instead of the defaults.
+    private static void startWebServer() {
+        WebServerConfig config = WebServerConfig.defaults();
+        if (!config.enabled()) {
+            LOGGER.info("Web server disabled in the config");
+            return;
+        }
+        Router router = new Router(Authorizer.publicOnly());
+        SystemRoutes.register(router);
+        try {
+            webServer = WebServers.start(config, router);
+            LOGGER.info("Web server listening on http://{}:{}", config.bind(), webServer.port());
+            if (config.bindsAllInterfaces()) {
+                LOGGER.warn(
+                        "Web server is bound to all interfaces ({}). Expose it only through a reverse proxy with HTTPS.",
+                        config.bind());
+            }
+        } catch (WebServerUnavailableException e) {
+            // The game keeps running without the web server.
+            LOGGER.error("Web server not started: {}", e.getMessage());
+        }
+    }
+
+    private static void stopWebServer() {
+        if (webServer != null) {
+            webServer.stop();
+            webServer = null;
+        }
     }
 }
