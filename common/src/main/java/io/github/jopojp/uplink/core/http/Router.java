@@ -62,11 +62,12 @@ public final class Router {
         }
         Request guarded = incoming.withClient(checked.client());
         Authentication authentication = authenticator.authenticate(guarded);
-        Request request = guarded.withPrincipal(authentication.principal());
-        return route(request).withCookies(authentication.cookies());
+        Request authenticated = guarded.withPrincipal(authentication.principal());
+        return route(authenticated, guarded).withCookies(authentication.cookies());
     }
 
-    private Response route(Request request) {
+    private Response route(Request routed, Request guarded) {
+        Request request = routed;
         Map<String, Route> byMethod;
         synchronized (this) {
             byMethod = routes.get(request.path());
@@ -83,6 +84,9 @@ public final class Router {
         if (!authorizer.permits(route.access(), request)) {
             return Response.problem(401, "Unauthorized");
         }
+        Access access = route.access();
+        request = request.withAuthorizationCheck(
+                () -> authorizer.permits(access, guarded.withPrincipal(authenticator.recheck(guarded))));
         try {
             return route.handler().handle(request);
         } catch (Exception e) {
