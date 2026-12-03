@@ -1,7 +1,12 @@
 package io.github.jopojp.uplink.core.config;
 
+import io.github.jopojp.uplink.core.http.RequestGuard;
+import io.github.jopojp.uplink.core.http.TrustedProxies;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
+import java.net.URI;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Server settings from {@code config/uplink.json}. Holds no secrets. Every setting is described in
@@ -23,10 +28,16 @@ public record UplinkConfig(Web web) {
      * Embedded web server.
      *
      * @param port 1-65535
+     * @param publicUrl the URL users open, e.g. {@code https://mc.example.com}, or empty
+     * @param trustedProxies IP addresses or CIDR ranges of reverse proxies
      */
-    public record Web(boolean enabled, String bind, int port) {
+    public record Web(boolean enabled, String bind, int port, Optional<URI> publicUrl, List<String> trustedProxies) {
         public Web {
             Objects.requireNonNull(bind, "bind");
+            Objects.requireNonNull(publicUrl, "publicUrl");
+            trustedProxies = List.copyOf(trustedProxies);
+            publicUrl.ifPresent(PublicUrls::validate);
+            TrustedProxies.parse(trustedProxies);
             if (bind.isBlank()) {
                 throw new IllegalArgumentException("bind must not be blank");
             }
@@ -37,7 +48,12 @@ public record UplinkConfig(Web web) {
 
         public static Web defaults() {
             WebServerConfig server = WebServerConfig.defaults();
-            return new Web(server.enabled(), server.bind(), server.port());
+            return new Web(server.enabled(), server.bind(), server.port(), Optional.empty(), List.of());
+        }
+
+        /** The request guard for these settings. */
+        public RequestGuard requestGuard() {
+            return new RequestGuard(publicUrl, TrustedProxies.parse(trustedProxies));
         }
 
         /** Server settings with these values and the built-in limits. */

@@ -20,7 +20,16 @@ public final class Settings {
                     "web.bind",
                     Apply.RESTART,
                     "Address to listen on. 127.0.0.1 keeps it local; use a reverse proxy for public access."),
-            new Setting("web.port", Apply.RESTART, "TCP port of the web server (1-65535)."));
+            new Setting("web.port", Apply.RESTART, "TCP port of the web server (1-65535)."),
+            new Setting(
+                    "web.publicUrl",
+                    Apply.RESTART,
+                    "URL users open when Uplink is behind a reverse proxy, e.g. https://mc.example.com. "
+                            + "Its host is accepted in the Host header and it is the only accepted Origin."),
+            new Setting(
+                    "web.trustedProxies",
+                    Apply.RESTART,
+                    "IP addresses or CIDR ranges of reverse proxies whose X-Forwarded-* headers are trusted."));
 
     private Settings() {}
 }

@@ -11,7 +11,6 @@ import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.http.ApiRoutes;
 import io.github.jopojp.uplink.core.http.ApiServices;
 import io.github.jopojp.uplink.core.http.Authorizer;
-import io.github.jopojp.uplink.core.http.RequestGuard;
 import io.github.jopojp.uplink.core.http.Router;
 import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
@@ -154,7 +153,8 @@ public final class UplinkMod {
     }
 
     private static void startWebServer() {
-        WebServerConfig config = loadConfig().web().toServerConfig();
+        UplinkConfig.Web web = loadConfig().web();
+        WebServerConfig config = web.toServerConfig();
         if (!config.enabled()) {
             LOGGER.info("Web server disabled in the config");
             return;
@@ -162,11 +162,15 @@ public final class UplinkMod {
         // Sessions come with #15; until then every request is anonymous.
         Authorizer authorizer =
                 new RoleAuthorizer(Authenticator.none(), adminAccess.operators(), adminAccess.grants());
-        Router router = ApiRoutes.create(authorizer, RequestGuard.local(), new ApiServices(tickStats));
+        Router router = ApiRoutes.create(authorizer, web.requestGuard(), new ApiServices(tickStats));
         try {
             webServer = WebServers.start(config, router);
             webServerUrl = "http://" + config.bind() + ":" + webServer.port();
             LOGGER.info("Web server listening on {}", webServerUrl);
+            web.publicUrl().ifPresent(url -> LOGGER.info("Public URL: {}", url));
+            if (!web.trustedProxies().isEmpty()) {
+                LOGGER.info("Trusting X-Forwarded-* headers from {}", web.trustedProxies());
+            }
             if (config.bindsAllInterfaces()) {
                 LOGGER.warn(
                         "Web server is bound to all interfaces ({}). Expose it only through a reverse proxy with HTTPS.",
