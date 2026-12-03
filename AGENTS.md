@@ -53,6 +53,9 @@ api/             OpenAPI spec (spec-first)
 ## Testing
 
 - TDD (JUnit 5) for logic in `common`. Integration/smoke/contract tests for Minecraft glue.
+- **Contract tests** (`ApiContractTest`) run the real router and web server against
+  `api/openapi.yaml`: routes and spec must list the same operations with the same access, and
+  responses must match their schemas. New routes go into `ApiRoutes`, new events into `api/sse.md`.
 - Bug fixes start with a failing test.
 - Singleplayer has a manual checklist: [`docs/checklists/singleplayer.md`](docs/checklists/singleplayer.md).
 

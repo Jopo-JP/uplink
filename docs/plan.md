@@ -29,19 +29,19 @@ before the first release. Automating the integrated-server checks: #49.
 migrations and per-setting fallback (#11, [docs/configuration.md](configuration.md)), instance key
 with HKDF-derived purpose keys, HMAC secret hashing and the key fingerprint check (#12). Until
 SQLite arrives in M4, credentials are stored in a small file store in `<world>/uplink/` behind a
-store interface (with #15).
+store interface (with #15). OpenAPI conventions and contract tests against the spec, SSE contract
+draft in `api/sse.md` (#13).
 
 Open next steps, in order:
 
-1. [ ] OpenAPI skeleton and contract-test harness (#13).
-2. [ ] Measure TPS and MSPT (#14).
-3. [ ] Central default-deny authorization (#16), login by code and sessions (#15).
-4. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
+1. [ ] Measure TPS and MSPT (#14).
+2. [ ] Central default-deny authorization (#16), login by code and sessions (#15).
+3. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
 Deferred to the milestone that introduces the code:
-- M2: wire the `web` CI job and API contract tests (Biome, typecheck, Vitest),
+- M2: wire the `web` CI job (Biome, typecheck, Vitest),
   CodeQL `javascript-typescript`.
 - M6: Pages deploy workflow for the Zudoku site.
 
