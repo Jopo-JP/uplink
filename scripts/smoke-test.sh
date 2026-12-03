@@ -6,12 +6,13 @@
 #   jar     the built Uplink jar for that target
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
-# Starts a server with the jar and checks: /uplink and /uplink status (incl. TPS) via RCON;
-# inside the container the web UI (index.html with CSP), GET /api/v1/health, that
-# /api/v1/server/tick and /api/v1/events need a login, that an unknown Host header is rejected and
-# that a login challenge can be created and polled; admin grant/revoke and world/uplink/admins.json;
-# the session store's key fingerprint and /uplink sessions revoke; the default config/uplink.json;
-# the instance key (mode 600, never logged). Then stops the server and checks the shutdown log.
+# Starts a server with the jar and checks: /uplink and /uplink status via RCON; inside the
+# container the web UI (index.html with CSP), GET /api/v1/health, that /api/v1/server/tick and
+# /api/v1/events need a login, that an unknown Host header is rejected and that a login challenge
+# can be created and polled; admin grant/revoke and world/uplink/admins.json; the credential
+# store's key fingerprint, /uplink sessions revoke and API token rules; the default
+# config/uplink.json; the instance key (mode 600, never logged). Then stops the server and checks
+# the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -147,11 +148,18 @@ revoked=$(rcon uplink admin revoke smoketester)
 [[ "$revoked" == *"Revoked the Uplink admin role from smoketester"* ]] || fail "admin revoke returned: $revoked"
 echo "admin grant/revoke -> ok"
 
-sessions=$(docker exec "$name" cat /data/world/uplink/sessions.json 2>/dev/null || true)
-grep -q '"keyFingerprint": "' <<<"$sessions" || fail "world/uplink/sessions.json has no key fingerprint: $sessions"
+credentials=$(docker exec "$name" cat /data/world/uplink/credentials.json 2>/dev/null || true)
+grep -q '"keyFingerprint": "' <<<"$credentials" || fail "world/uplink/credentials.json has no key fingerprint: $credentials"
 loggedOut=$(rcon uplink sessions revoke smoketester)
 [[ "$loggedOut" == *"Logged out 0 browser(s) of smoketester"* ]] || fail "sessions revoke returned: $loggedOut"
 echo "sessions -> fingerprint recorded, revoke ok"
+
+refused=$(rcon uplink token create smoke)
+[[ "$refused" == *"Create API tokens in game"* ]] || fail "token create from the console was not refused: $refused"
+[[ "$(rcon uplink token list)" == *"No API tokens"* ]] || fail "token list failed"
+bearer=$(status_line "$(http GET /api/v1/server/tick "Host: localhost" "Authorization: Bearer uplink_aaaaaaaa_forged")")
+[[ "$bearer" == "HTTP/1.1 401 Unauthorized" ]] || fail "invalid API token was not rejected: $bearer"
+echo "api tokens -> console refused, invalid bearer 401"
 
 config=$(docker exec "$name" cat /data/config/uplink.json 2>/dev/null || true)
 grep -q '"schemaVersion": 1' <<<"$config" || fail "config/uplink.json was not written: $config"
