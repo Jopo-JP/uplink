@@ -107,6 +107,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/server/jvm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Java runtime
+         * @description Memory and CPU of the Java process the server runs in.
+         */
+        get: operations["getServerJvm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/server/tick": {
         parameters: {
             query?: never;
@@ -258,6 +278,21 @@ export interface components {
             tickMsMean10s: number | null;
             /** @description Longest tick of this dimension in the last 10 seconds of active time, in milliseconds. */
             tickMsMax10s: number | null;
+        };
+        JvmStatus: {
+            javaVersion: string;
+            availableProcessors: number;
+            /** @description Heap memory in bytes. `max` is the configured limit (`-Xmx`). */
+            memory: {
+                usedBytes: number;
+                committedBytes: number;
+                maxBytes: number;
+            };
+            /** @description Share of all CPUs, 0 to 1. `null` when the Java runtime does not report it. */
+            cpu: {
+                process: number | null;
+                system: number | null;
+            };
         };
         ServerInfo: {
             minecraftVersion: string;
@@ -522,6 +557,43 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["DimensionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getServerJvm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Java runtime metrics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "javaVersion": "17.0.13+11",
+                     *       "availableProcessors": 8,
+                     *       "memory": {
+                     *         "usedBytes": 2147483648,
+                     *         "committedBytes": 4294967296,
+                     *         "maxBytes": 8589934592
+                     *       },
+                     *       "cpu": {
+                     *         "process": 0.21,
+                     *         "system": 0.35
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["JvmStatus"];
                 };
             };
             401: components["responses"]["Problem"];

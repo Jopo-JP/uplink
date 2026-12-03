@@ -221,9 +221,9 @@ class SessionFlowTest {
             }
             assertTrue(System.nanoTime() < deadline, "stream was not closed after logout");
         }
-        // On connect a stream gets the latest value of each event (tick, players, dimensions); at most
-        // one more tick can be queued before the logout takes effect.
-        assertTrue(events <= 4, "at most the events queued before logout: " + events);
+        // On connect a stream gets the latest value of each event (tick, players, dimensions, jvm); at
+        // most one more tick can be queued before the logout takes effect.
+        assertTrue(events <= 5, "at most the events queued before logout: " + events);
         assertEquals(0, this.events.connectionCount());
     }
 
