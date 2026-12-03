@@ -65,7 +65,8 @@ api/             OpenAPI spec (spec-first)
 pnpm install                         # installs commitlint + lefthook (git hooks)
 pnpm exec commitlint --from origin/main   # check commit messages
 
-./gradlew build                      # builds all targets + common tests
+./gradlew build                      # builds all targets (incl. the web UI via pnpm) + common tests
+./gradlew build -Puplink.skipWeb=true   # faster: jars without the web UI (API only)
 ./gradlew :common:test               # core unit tests only
 ./gradlew :common:spotlessApply      # format common/ (palantir-java-format) and build scripts there
 ./gradlew :1.20.1-forge:runServer    # dev server for one target (run/<target>/)
