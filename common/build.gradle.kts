@@ -19,6 +19,12 @@ repositories {
 }
 
 dependencies {
+    // Provided by Minecraft at runtime (lowest versions across targets: MC 1.20.1).
+    compileOnly("com.google.code.gson:gson:2.10")
+    compileOnly("org.slf4j:slf4j-api:2.0.1")
+    testImplementation("com.google.code.gson:gson:2.10")
+    testImplementation("org.slf4j:slf4j-api:2.0.1")
+    testRuntimeOnly("org.slf4j:slf4j-simple:2.0.1")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
