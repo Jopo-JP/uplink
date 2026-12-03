@@ -59,6 +59,14 @@ jobs:
             17
             21
             25
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          # No dependency cache in the release job (cache poisoning).
+          package-manager-cache: false
+      # The jars bundle the web UI, which Gradle builds with pnpm.
+      - run: pnpm install --frozen-lockfile
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-disabled: true
