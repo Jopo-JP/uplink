@@ -6,8 +6,9 @@
 #   jar     the built Uplink jar for that target
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
-# Starts a server with the jar, checks /uplink and /uplink status via RCON and
-# GET /api/v1/health inside the container, then stops the server and checks the shutdown log.
+# Starts a server with the jar, checks /uplink and /uplink status via RCON, GET /api/v1/health
+# inside the container and the default config/uplink.json, then stops the server and checks the
+# shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -83,6 +84,10 @@ cat <&3' | tr -d '\r')
 echo "health -> $(head -n1 <<<"$health") $(tail -n1 <<<"$health")"
 [[ "$(head -n1 <<<"$health")" == "HTTP/1.1 200 OK" ]] || fail "health status: $(head -n1 <<<"$health")"
 [[ "$(tail -n1 <<<"$health")" == '{"status":"ok"}' ]] || fail "health body: $(tail -n1 <<<"$health")"
+
+config=$(docker exec "$name" cat /data/config/uplink.json 2>/dev/null || true)
+grep -q '"schemaVersion": 1' <<<"$config" || fail "config/uplink.json was not written: $config"
+echo "config -> written"
 
 docker stop -t 120 "$name" >/dev/null
 logs=$(docker logs "$name" 2>&1)
