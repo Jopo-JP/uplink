@@ -68,6 +68,8 @@ pnpm exec commitlint --from origin/main   # check commit messages
 ./gradlew :1.20.1-forge:runServer    # dev server for one target (run/<target>/)
 ./gradlew "Set active project to 1.21.1-fabric"   # switch Stonecutter target in the IDE
 ./gradlew "Reset active project"     # back to the VCS version (1.20.1-forge) before committing
+scripts/smoke-test.sh 1.20.1-forge versions/1.20.1-forge/build/libs/uplink-<v>+mc1.20.1-forge.jar
+                                     # dedicated server in Docker: /uplink, health, clean stop
 ```
 
 Targets: `1.20.1-forge`, `1.20.1-fabric`, `1.21.1-neoforge`, `1.21.1-fabric`. Versions live in
