@@ -10,6 +10,17 @@
   "schedule": ["before 6am on monday"],
   "timezone": "Europe/Berlin",
   "labels": ["type:chore"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Docker images for the smoke tests in workflow matrices",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "image: (?<depName>itzg/minecraft-server):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
   "packageRules": [
     {
       "matchManagers": ["github-actions"],
@@ -20,6 +31,11 @@
       "matchManagers": ["npm"],
       "matchDepTypes": ["devDependencies"],
       "groupName": "dev tooling"
+    },
+    {
+      "matchDepNames": ["itzg/minecraft-server"],
+      "groupName": "Smoke test images",
+      "semanticCommitType": "ci"
     },
     {
       "matchManagers": ["gradle", "gradle-wrapper"],
