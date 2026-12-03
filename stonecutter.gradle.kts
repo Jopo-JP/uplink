@@ -12,6 +12,5 @@ stonecutter parameters {
         match(loader, "fabric", "forge", "neoforge")
     }
 
-    swaps["mod_version"] = "\"${properties["mod.version"]}\";"
     swaps["minecraft"] = "\"${current.version}\";"
 }

@@ -51,7 +51,7 @@ tasks {
             "minecraft" to sc.properties["mod.mc_compat"],
         )
         inputs.properties(props)
-        filesMatching("META-INF/mods.toml") { expand(props) }
+        filesMatching(listOf("META-INF/mods.toml", "uplink-build.properties")) { expand(props) }
         // pack.mcmeta stays in this jar only: Forge 1.20.1 warns about a mod pack without metadata.
         exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
     }
