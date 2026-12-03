@@ -151,6 +151,10 @@ export interface components {
             /** @constant */
             status: "ok";
         };
+        /**
+         * @description Windows count active time only: while the server is paused (singleplayer pause menu or
+         *     unfocused game window) the values stay as they were and `paused` is true.
+         */
         TickStatus: {
             /** @description Ticks per second over the last 10 seconds, at most `targetTps`. */
             tps10s: number;
@@ -164,6 +168,8 @@ export interface components {
             targetTps: number;
             /** @description Ticks finished since the server started. */
             ticks: number;
+            /** @description The server is paused right now and runs no ticks. */
+            paused: boolean;
         };
         LoginChallenge: {
             /** @description Six characters without look-alikes (no I, O, 0, 1). */
@@ -273,7 +279,8 @@ export interface operations {
                      *       "msptMean10s": 12.41,
                      *       "msptMax10s": 48.03,
                      *       "targetTps": 20,
-                     *       "ticks": 72000
+                     *       "ticks": 72000,
+                     *       "paused": false
                      *     }
                      */
                     "application/json": components["schemas"]["TickStatus"];
@@ -380,7 +387,7 @@ export interface operations {
                      * @example retry: 5000
                      *
                      *     event: server.tick
-                     *     data: {"tps10s":20.0,"tps1m":20.0,"msptMean10s":1.2,"msptMax10s":3.4,"targetTps":20.0,"ticks":1200}
+                     *     data: {"tps10s":20.0,"tps1m":20.0,"msptMean10s":1.2,"msptMax10s":3.4,"targetTps":20.0,"ticks":1200,"paused":false}
                      */
                     "text/event-stream": string;
                 };

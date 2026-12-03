@@ -39,7 +39,9 @@
     "status": {
       "connecting": "Connecting…",
       "live": "Live",
-      "reconnecting": "Reconnecting…"
-    }
+      "reconnecting": "Reconnecting…",
+      "paused": "Paused"
+    },
+    "pausedHint": "The server is paused (pause menu or game window in the background). Values resume when it runs again."
   }
 }

@@ -67,6 +67,7 @@ paths:
                 msptMax10s: 48.03
                 targetTps: 20.0
                 ticks: 72000
+                paused: false
         "401":
           $ref: "#/components/responses/Problem"
         default:
@@ -168,7 +169,7 @@ paths:
                 retry: 5000
 
                 event: server.tick
-                data: {"tps10s":20.0,"tps1m":20.0,"msptMean10s":1.2,"msptMax10s":3.4,"targetTps":20.0,"ticks":1200}
+                data: {"tps10s":20.0,"tps1m":20.0,"msptMean10s":1.2,"msptMax10s":3.4,"targetTps":20.0,"ticks":1200,"paused":false}
         "401":
           $ref: "#/components/responses/Problem"
         "429":
@@ -244,7 +245,10 @@ components:
       additionalProperties: false
     TickStatus:
       type: object
-      required: [tps10s, tps1m, msptMean10s, msptMax10s, targetTps, ticks]
+      description: |
+        Windows count active time only: while the server is paused (singleplayer pause menu or
+        unfocused game window) the values stay as they were and `paused` is true.
+      required: [tps10s, tps1m, msptMean10s, msptMax10s, targetTps, ticks, paused]
       properties:
         tps10s:
           type: number
@@ -269,6 +273,9 @@ components:
           type: integer
           minimum: 0
           description: Ticks finished since the server started.
+        paused:
+          type: boolean
+          description: The server is paused right now and runs no ticks.
       additionalProperties: false
     LoginChallenge:
       type: object

@@ -45,7 +45,12 @@ public final class UplinkCommand {
                                     ? "-"
                                     : String.format(Locale.ROOT, "%.1f ms", tick.msptMean10s());
                             String tps = String.format(
-                                    Locale.ROOT, "TPS %.1f (1m %.1f), MSPT %s", tick.tps10s(), tick.tps1m(), mspt);
+                                    Locale.ROOT,
+                                    "TPS %.1f (1m %.1f), MSPT %s%s",
+                                    tick.tps10s(),
+                                    tick.tps1m(),
+                                    mspt,
+                                    tick.paused() ? " (paused)" : "");
                             context.getSource().sendSuccess(() -> Component.literal("Web server: " + web), false);
                             context.getSource().sendSuccess(() -> Component.literal(tps), false);
                             return 1;

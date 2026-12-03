@@ -26,6 +26,7 @@ public final class ServerRoutes {
         body.put("msptMax10s", tick.msptMax10s() == null ? null : round(tick.msptMax10s()));
         body.put("targetTps", TickStats.TARGET_TPS);
         body.put("ticks", tick.ticks());
+        body.put("paused", tick.paused());
         return body;
     }
 
