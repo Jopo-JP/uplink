@@ -7,10 +7,11 @@
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
 # Starts a server with the jar and checks: /uplink and /uplink status (incl. TPS) via RCON;
-# inside the container GET /api/v1/health, that /api/v1/server/tick needs a login and that an
-# unknown Host header is rejected; admin grant/revoke and world/uplink/admins.json; the session
-# store's key fingerprint and /uplink sessions revoke; the default config/uplink.json; the
-# instance key (mode 600, never logged). Then stops the server and checks the shutdown log.
+# inside the container GET /api/v1/health, that /api/v1/server/tick needs a login, that an
+# unknown Host header is rejected and that a login challenge can be created and polled; admin
+# grant/revoke and world/uplink/admins.json; the session store's key fingerprint and /uplink
+# sessions revoke; the default config/uplink.json; the instance key (mode 600, never logged).
+# Then stops the server and checks the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -85,27 +86,42 @@ echo "/uplink status -> $status"
 # Right after start the server is still warming up, so only the format is checked.
 [[ "$status" =~ TPS\ [0-9]+\.[0-9]\ \(1m\ [0-9]+\.[0-9]\),\ MSPT ]] || fail "/uplink status shows no TPS: $status"
 
-tick=$(docker exec "$name" bash -c 'exec 3<>/dev/tcp/127.0.0.1/25580
-printf "GET /api/v1/server/tick HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3
-cat <&3' | tr -d '\r')
-# Only the status line; no `head` in the pipe, it would end the pipe early under pipefail.
-tick=${tick%%$'\n'*}
+# http <method> <path> [header lines...]: raw HTTP/1.1 request inside the container (the web
+# server only listens on 127.0.0.1 there). Prints the response with CRs removed.
+http() {
+  local method=$1 path=$2 extra="" request
+  shift 2
+  for header in "$@"; do extra+="$header"$'\r\n'; done
+  # printf -v keeps the trailing CRLF CRLF; command substitution would strip it.
+  printf -v request '%s %s HTTP/1.1\r\n%sConnection: close\r\n\r\n' "$method" "$path" "$extra"
+  printf '%s' "$request" |
+    docker exec -i "$name" bash -c 'exec 3<>/dev/tcp/127.0.0.1/25580; cat >&3; cat <&3' | tr -d '\r'
+}
+# Only the status line; no `head` in a pipe, it would end the pipe early under pipefail.
+status_line() { printf '%s' "${1%%$'\n'*}"; }
+csrf=("Host: localhost:25580" "Origin: http://localhost:25580" "X-Uplink-CSRF: 1")
+
+tick=$(status_line "$(http GET /api/v1/server/tick "Host: localhost")")
 echo "tick (anonymous) -> $tick"
 [[ "$tick" == "HTTP/1.1 401 Unauthorized" ]] || fail "/api/v1/server/tick without login: $tick"
 
-health=$(docker exec "$name" bash -c 'exec 3<>/dev/tcp/127.0.0.1/25580
-printf "GET /api/v1/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3
-cat <&3' | tr -d '\r')
-echo "health -> $(head -n1 <<<"$health") $(tail -n1 <<<"$health")"
-[[ "$(head -n1 <<<"$health")" == "HTTP/1.1 200 OK" ]] || fail "health status: $(head -n1 <<<"$health")"
-[[ "$(tail -n1 <<<"$health")" == '{"status":"ok"}' ]] || fail "health body: $(tail -n1 <<<"$health")"
+health=$(http GET /api/v1/health "Host: localhost")
+echo "health -> $(status_line "$health") ${health##*$'\n'}"
+[[ "$(status_line "$health")" == "HTTP/1.1 200 OK" ]] || fail "health status: $(status_line "$health")"
+[[ "${health##*$'\n'}" == '{"status":"ok"}' ]] || fail "health body: ${health##*$'\n'}"
 
-rebinding=$(docker exec "$name" bash -c 'exec 3<>/dev/tcp/127.0.0.1/25580
-printf "GET /api/v1/health HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n" >&3
-cat <&3' | tr -d '\r')
-rebinding=${rebinding%%$'\n'*}
+rebinding=$(status_line "$(http GET /api/v1/health "Host: evil.example")")
 echo "unknown Host -> $rebinding"
 [[ "$rebinding" == "HTTP/1.1 400 Bad Request" ]] || fail "unknown Host header was not rejected: $rebinding"
+
+challenge=$(http POST /api/v1/login/challenges "${csrf[@]}" "Content-Length: 0")
+[[ "$(status_line "$challenge")" == "HTTP/1.1 201 Created" ]] || fail "login challenge: $challenge"
+[[ "$challenge" =~ \"code\":\"[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}\" ]] || fail "login challenge has no code: $challenge"
+login_cookie=$(grep -o 'uplink_login=[A-Za-z0-9_-]*' <<<"$challenge" || true)
+[[ -n "$login_cookie" ]] || fail "login challenge set no uplink_login cookie: $challenge"
+pending=$(status_line "$(http POST /api/v1/login/session "${csrf[@]}" "Cookie: $login_cookie" "Content-Length: 0")")
+[[ "$pending" == "HTTP/1.1 202 Accepted" ]] || fail "login session before /uplink link: $pending"
+echo "login -> challenge 201, poll 202"
 
 granted=$(rcon uplink admin grant smoketester)
 [[ "$granted" == *"Granted the Uplink admin role to smoketester"* ]] || fail "admin grant returned: $granted"
