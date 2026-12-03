@@ -10,8 +10,10 @@ info:
     - All paths start with `/api/v1`.
     - Errors use RFC 9457 problem details (`application/problem+json`).
     - Timestamps are UTC (RFC 3339), units are part of the field name or documented.
-    - Every endpoint declares who may call it (`x-uplink-access`). Anything not public requires
-      authentication (added in milestone M2).
+    - Every endpoint declares who may call it with `x-uplink-access`: `public`, `player` or
+      `admin`. Anything not public requires authentication (added in milestone M2). Contract tests
+      check that the server's routes and this spec declare the same operations and access.
+    - Live data uses Server-Sent Events; the event contract is in `api/sse.md`.
   license:
     name: MIT
     identifier: MIT
