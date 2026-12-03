@@ -2,12 +2,15 @@ package io.github.jopojp.uplink.core.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import io.github.jopojp.uplink.core.http.TrustedProxies;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -16,6 +19,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -32,10 +36,13 @@ import java.util.Set;
  * Problems are returned, not thrown, so the server always starts.
  */
 public final class ConfigLoader {
-    private static final Gson GSON =
-            new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final Gson GSON = new GsonBuilder()
+            .setPrettyPrinting()
+            .disableHtmlEscaping()
+            .serializeNulls()
+            .create();
     private static final Set<String> TOP_LEVEL = Set.of("schemaVersion", "web");
-    private static final Set<String> WEB = Set.of("enabled", "bind", "port");
+    private static final Set<String> WEB = Set.of("enabled", "bind", "port", "publicUrl", "trustedProxies");
 
     private final ConfigMigrations migrations;
 
@@ -152,7 +159,45 @@ public final class ConfigLoader {
             }
         }
 
-        return new UplinkConfig(new UplinkConfig.Web(enabled, bind, port));
+        Optional<URI> publicUrl = defaults.publicUrl();
+        value = web.get("publicUrl");
+        if (value != null && !value.isJsonNull()) {
+            try {
+                if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+                    throw new IllegalArgumentException("not a string");
+                }
+                publicUrl = value.getAsString().isBlank()
+                        ? Optional.empty()
+                        : Optional.of(PublicUrls.parse(value.getAsString()));
+            } catch (IllegalArgumentException e) {
+                problems.add(invalid(
+                        "web.publicUrl", value, "null or a URL like https://mc.example.com (" + e.getMessage() + ")"));
+            }
+        }
+
+        List<String> trustedProxies = defaults.trustedProxies();
+        value = web.get("trustedProxies");
+        if (value != null) {
+            try {
+                if (!value.isJsonArray()) {
+                    throw new IllegalArgumentException("not a list");
+                }
+                List<String> entries = new ArrayList<>();
+                for (JsonElement entry : value.getAsJsonArray()) {
+                    if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString()) {
+                        throw new IllegalArgumentException("entries must be strings");
+                    }
+                    entries.add(entry.getAsString().strip());
+                }
+                TrustedProxies.parse(entries);
+                trustedProxies = entries;
+            } catch (IllegalArgumentException e) {
+                problems.add(invalid(
+                        "web.trustedProxies", value, "a list of IP addresses or CIDR ranges (" + e.getMessage() + ")"));
+            }
+        }
+
+        return new UplinkConfig(new UplinkConfig.Web(enabled, bind, port, publicUrl, trustedProxies));
     }
 
     /** The JSON written for {@code config}, in a stable order. */
@@ -163,6 +208,10 @@ public final class ConfigLoader {
         web.addProperty("enabled", config.web().enabled());
         web.addProperty("bind", config.web().bind());
         web.addProperty("port", config.web().port());
+        web.addProperty("publicUrl", config.web().publicUrl().map(URI::toString).orElse(null));
+        JsonArray proxies = new JsonArray();
+        config.web().trustedProxies().forEach(proxies::add);
+        web.add("trustedProxies", proxies);
         json.add("web", web);
         return json;
     }

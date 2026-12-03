@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -61,7 +63,8 @@ class ConfigLoaderTest {
         ConfigLoader.Result result = ConfigLoader.standard().load(file());
 
         assertEquals(
-                new UplinkConfig.Web(false, "0.0.0.0", 8080), result.config().web());
+                new UplinkConfig.Web(false, "0.0.0.0", 8080, Optional.empty(), List.of()),
+                result.config().web());
         assertTrue(result.problems().isEmpty());
         assertFalse(result.written());
         assertEquals(json, Files.readString(file()));
@@ -74,7 +77,8 @@ class ConfigLoaderTest {
         ConfigLoader.Result result = ConfigLoader.standard().load(file());
 
         assertEquals(
-                new UplinkConfig.Web(true, "127.0.0.1", 8080), result.config().web());
+                new UplinkConfig.Web(true, "127.0.0.1", 8080, Optional.empty(), List.of()),
+                result.config().web());
         assertTrue(result.problems().isEmpty());
     }
 
@@ -155,5 +159,44 @@ class ConfigLoaderTest {
         assertTrue(result.written());
         assertEquals(2, readBack().get("schemaVersion").getAsInt());
         assertEquals(old, Files.readString(dir.resolve("uplink.json.v1.bak")));
+    }
+
+    @Test
+    void readsPublicUrlAndTrustedProxies() throws IOException {
+        write("{\"schemaVersion\":1,\"web\":{\"publicUrl\":\"https://mc.example.com\","
+                + "\"trustedProxies\":[\"172.18.0.0/16\",\"127.0.0.1\"]}}");
+
+        ConfigLoader.Result result = ConfigLoader.standard().load(file());
+
+        assertTrue(result.problems().isEmpty(), result.problems().toString());
+        assertEquals(
+                Optional.of(URI.create("https://mc.example.com")),
+                result.config().web().publicUrl());
+        assertEquals(
+                List.of("172.18.0.0/16", "127.0.0.1"), result.config().web().trustedProxies());
+    }
+
+    @Test
+    void invalidPublicUrlAndProxiesFallBack() throws IOException {
+        write("{\"schemaVersion\":1,\"web\":{\"publicUrl\":\"mc.example.com/uplink\","
+                + "\"trustedProxies\":[\"proxy.local\"]}}");
+
+        ConfigLoader.Result result = ConfigLoader.standard().load(file());
+
+        assertEquals(UplinkConfig.defaults().web(), result.config().web());
+        assertEquals(2, result.problems().size());
+    }
+
+    @Test
+    void defaultsWriteExplicitNullPublicUrl() throws IOException {
+        ConfigLoader.standard().load(file());
+
+        assertTrue(readBack().getAsJsonObject("web").get("publicUrl").isJsonNull());
+        assertEquals(
+                0,
+                readBack()
+                        .getAsJsonObject("web")
+                        .getAsJsonArray("trustedProxies")
+                        .size());
     }
 }
