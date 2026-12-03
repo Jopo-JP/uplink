@@ -71,6 +71,80 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/login/challenges:
+    post:
+      operationId: createLoginChallenge
+      summary: Start a login
+      description: |
+        Creates a login code for this browser. The player types `/uplink link <code>` in game
+        within 60 seconds; the browser then calls `POST /api/v1/login/session`. The response sets
+        an `HttpOnly` cookie `uplink_login` (path `/api/v1/login`) that identifies this browser's
+        challenge. Needs the `Origin` and `X-Uplink-CSRF: 1` headers. At most 10 challenges per IP
+        address in 5 minutes.
+      tags: [session]
+      security: []
+      x-uplink-access: public
+      responses:
+        "201":
+          description: Login code created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginChallenge"
+              example:
+                code: K7Q2MX
+                command: /uplink link K7Q2MX
+                expiresAt: "2026-12-03T20:01:00Z"
+                expiresInSeconds: 60
+        "429":
+          description: Too many login attempts. `Retry-After` says when to try again (seconds).
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/v1/login/session:
+    post:
+      operationId: collectLoginSession
+      summary: Finish a login
+      description: |
+        Polled by the browser after `POST /api/v1/login/challenges`. While the code has not been
+        used it answers `202`. After `/uplink link <code>` it answers `200`, sets the session
+        cookie and deletes the `uplink_login` cookie. An unknown, expired or already collected
+        challenge answers `410`; the browser then starts a new login. Needs the `Origin` and
+        `X-Uplink-CSRF: 1` headers.
+      tags: [session]
+      security: []
+      x-uplink-access: public
+      responses:
+        "200":
+          description: Logged in; the response sets the `uplink_session` cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionInfo"
+        "202":
+          description: The code has not been used yet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginPending"
+              example:
+                status: pending
+                expiresAt: "2026-12-03T20:01:00Z"
+        "410":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/v1/session:
     get:
       operationId: getSession
@@ -163,6 +237,35 @@ components:
           type: integer
           minimum: 0
           description: Ticks finished since the server started.
+      additionalProperties: false
+    LoginChallenge:
+      type: object
+      required: [code, command, expiresAt, expiresInSeconds]
+      properties:
+        code:
+          type: string
+          pattern: "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$"
+          description: Six characters without look-alikes (no I, O, 0, 1).
+        command:
+          type: string
+          description: The command to type in game, ready to copy.
+        expiresAt:
+          type: string
+          format: date-time
+        expiresInSeconds:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    LoginPending:
+      type: object
+      required: [status, expiresAt]
+      properties:
+        status:
+          type: string
+          const: pending
+        expiresAt:
+          type: string
+          format: date-time
       additionalProperties: false
     SessionInfo:
       type: object

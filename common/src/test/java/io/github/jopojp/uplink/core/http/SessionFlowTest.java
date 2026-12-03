@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.jopojp.uplink.core.auth.AdminGrants;
+import io.github.jopojp.uplink.core.auth.LoginChallenges;
 import io.github.jopojp.uplink.core.auth.OperatorLevels;
 import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
@@ -41,6 +42,7 @@ class SessionFlowTest {
     private final OperatorLevels operators = new OperatorLevels();
     private AdminGrants grants;
     private Sessions sessions;
+    private final LoginChallenges login = new LoginChallenges(Clock.systemUTC());
     private WebServer server;
 
     @BeforeEach
@@ -53,7 +55,7 @@ class SessionFlowTest {
                 new SessionAuthenticator(sessions, authorizer::isAdmin),
                 authorizer,
                 RequestGuard.local(),
-                new ApiServices(new TickStats(), Optional.of(sessions), authorizer::isAdmin));
+                new ApiServices(new TickStats(), Optional.of(sessions), Optional.of(login), authorizer::isAdmin));
         server = WebServers.start(WebServerConfig.defaults().withPort(0), router);
     }
 
@@ -111,5 +113,75 @@ class SessionFlowTest {
         String rotated = cookie.substring("uplink_session=".length(), cookie.indexOf(';'));
         assertEquals(401, send("GET", "/api/v1/session", secret).statusCode(), "old id is invalid");
         assertEquals(200, send("GET", "/api/v1/session", rotated).statusCode());
+    }
+
+    private HttpResponse<String> post(String path, String cookies) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .header("Origin", "http://127.0.0.1:" + server.port())
+                .header("X-Uplink-CSRF", "1");
+        if (cookies != null) {
+            builder.header("Cookie", cookies);
+        }
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String cookieValue(HttpResponse<String> response, String name) {
+        return response.headers().allValues("Set-Cookie").stream()
+                .filter(cookie -> cookie.startsWith(name + "="))
+                .map(cookie -> cookie.substring(name.length() + 1, cookie.indexOf(';')))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no " + name + " cookie in " + response.headers()));
+    }
+
+    @Test
+    void loginByCodeEndToEnd() throws Exception {
+        HttpResponse<String> challenge = post("/api/v1/login/challenges", null);
+        assertEquals(201, challenge.statusCode(), challenge.body());
+        ApiContract.assertMatches("POST", "/api/v1/login/challenges", challenge);
+        String loginCookie = "uplink_login=" + cookieValue(challenge, "uplink_login");
+        String code = challenge.body().replaceAll(".*\"code\":\"([A-Z0-9]{6})\".*", "$1");
+
+        HttpResponse<String> pending = post("/api/v1/login/session", loginCookie);
+        assertEquals(202, pending.statusCode());
+        ApiContract.assertMatches("POST", "/api/v1/login/session", pending);
+
+        // The player types /uplink link <code> in game.
+        assertTrue(login.link(code, ALEX) instanceof LoginChallenges.LinkSucceeded);
+
+        HttpResponse<String> done = post("/api/v1/login/session", loginCookie);
+        assertEquals(200, done.statusCode());
+        ApiContract.assertMatches("POST", "/api/v1/login/session", done);
+        String session = cookieValue(done, "uplink_session");
+        assertEquals("", cookieValue(done, "uplink_login"), "the login cookie is deleted");
+
+        assertEquals(200, send("GET", "/api/v1/session", session).statusCode());
+        HttpResponse<String> again = post("/api/v1/login/session", loginCookie);
+        assertEquals(410, again.statusCode(), "a challenge logs in only once");
+        ApiContract.assertMatches("POST", "/api/v1/login/session", again);
+    }
+
+    @Test
+    void loginEndpointsNeedCsrfHeaders() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + server.port() + "/api/v1/login/challenges"))
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+
+        assertEquals(
+                403, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+
+    @Test
+    void tooManyChallengesAreRejected() throws Exception {
+        for (int i = 0; i < LoginChallenges.MAX_CHALLENGES_PER_IP; i++) {
+            assertEquals(201, post("/api/v1/login/challenges", null).statusCode());
+        }
+
+        HttpResponse<String> limited = post("/api/v1/login/challenges", null);
+
+        assertEquals(429, limited.statusCode());
+        assertTrue(limited.headers().firstValue("Retry-After").isPresent());
+        ApiContract.assertMatches("POST", "/api/v1/login/challenges", limited);
     }
 }

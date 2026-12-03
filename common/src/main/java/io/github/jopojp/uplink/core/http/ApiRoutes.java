@@ -15,6 +15,7 @@ public final class ApiRoutes {
         SystemRoutes.register(router);
         ServerRoutes.register(router, services);
         SessionRoutes.register(router, services);
+        LoginRoutes.register(router, services);
         return router;
     }
 }

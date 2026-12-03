@@ -3,6 +3,7 @@ package io.github.jopojp.uplink.auth;
 import com.mojang.authlib.GameProfile;
 import io.github.jopojp.uplink.UplinkMod;
 import io.github.jopojp.uplink.core.auth.AdminGrants;
+import io.github.jopojp.uplink.core.auth.LoginChallenges;
 import io.github.jopojp.uplink.core.auth.OperatorLevels;
 import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
 import io.github.jopojp.uplink.core.auth.SessionStore;
@@ -36,6 +37,7 @@ public final class WorldAccess {
     private final OperatorLevels operators = new OperatorLevels();
     private final RoleAuthorizer authorizer;
     private final Optional<Sessions> sessions;
+    private final Optional<LoginChallenges> login;
     private int ticksUntilRefresh;
 
     private WorldAccess(ExecutorService writer, AdminGrants grants, Optional<Sessions> sessions) {
@@ -43,6 +45,7 @@ public final class WorldAccess {
         this.grants = grants;
         this.authorizer = new RoleAuthorizer(operators, grants);
         this.sessions = sessions;
+        this.login = sessions.map(ignored -> new LoginChallenges(Clock.systemUTC()));
     }
 
     /**
@@ -86,6 +89,11 @@ public final class WorldAccess {
     /** Browser sessions; empty when logins are disabled (no instance key). */
     public Optional<Sessions> sessions() {
         return sessions;
+    }
+
+    /** Login codes; empty when logins are disabled. Open logins end with the server. */
+    public Optional<LoginChallenges> login() {
+        return login;
     }
 
     public AdminGrants grants() {
