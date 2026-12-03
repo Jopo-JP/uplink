@@ -16,6 +16,7 @@ logs/
 # Node
 node_modules/
 dist/
+*.tsbuildinfo
 .pnpm-store/
 
 # OS
