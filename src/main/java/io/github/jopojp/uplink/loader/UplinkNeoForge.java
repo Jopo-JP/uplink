@@ -12,6 +12,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @Mod(UplinkInfo.MOD_ID)
 public final class UplinkNeoForge {
@@ -20,6 +21,8 @@ public final class UplinkNeoForge {
         NeoForge.EVENT_BUS.addListener((ServerStartingEvent event) -> UplinkMod.onServerStarting(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> UplinkMod.onServerStopped(event.getServer()));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> UplinkCommand.register(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> UplinkMod.onServerTickStart());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> UplinkMod.onServerTickEnd());
     }
 }
 *///?}

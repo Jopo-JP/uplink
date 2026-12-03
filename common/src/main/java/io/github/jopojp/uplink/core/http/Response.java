@@ -8,7 +8,9 @@ import java.util.Map;
 
 /** An HTTP response, independent of the transport. */
 public record Response(int status, String contentType, byte[] body, Map<String, String> headers) {
-    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+    // serializeNulls: documented fields are always present; "no value" is an explicit null.
+    private static final Gson GSON =
+            new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
 
     public Response {
         headers = Map.copyOf(headers);

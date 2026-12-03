@@ -34,6 +34,14 @@ final class ApiContract {
     /** An operation in the spec, with its {@code x-uplink-access} value (null if missing). */
     record Operation(String method, String path, String access) {}
 
+    /** Whether the operation is documented without authentication ({@code security: []}). */
+    static boolean documentedAsAnonymous(Operation operation) {
+        JsonNode security = DOCUMENT.at(
+                "/paths/" + escape(operation.path()) + "/" + operation.method().toLowerCase(Locale.ROOT) + "/security");
+        JsonNode effective = security.isMissingNode() ? DOCUMENT.path("security") : security;
+        return effective.isMissingNode() || effective.isEmpty();
+    }
+
     private ApiContract() {}
 
     private static JsonNode read() {
