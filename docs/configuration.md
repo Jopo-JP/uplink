@@ -10,7 +10,9 @@ one with the defaults. The file holds settings only, never secrets.
   "web": {
     "enabled": true,
     "bind": "127.0.0.1",
-    "port": 25580
+    "port": 25580,
+    "publicUrl": null,
+    "trustedProxies": []
   }
 }
 ```
@@ -22,9 +24,23 @@ one with the defaults. The file holds settings only, never secrets.
 | `web.enabled` | `true` | next start | Start the embedded web server. |
 | `web.bind` | `"127.0.0.1"` | next start | Address to listen on. `127.0.0.1` keeps it local. `0.0.0.0` listens on all interfaces and logs a warning: expose Uplink publicly only through a reverse proxy with HTTPS. |
 | `web.port` | `25580` | next start | TCP port of the web server (1-65535). Not the Minecraft port. |
+| `web.publicUrl` | `null` | next start | The URL users open when Uplink is behind a reverse proxy, e.g. `"https://mc.example.com"` (scheme, host and optional port; no path). Its host is accepted in the `Host` header, and it is the only `Origin` accepted for changes. |
+| `web.trustedProxies` | `[]` | next start | IP addresses or CIDR ranges of your reverse proxies, e.g. `["127.0.0.1"]` or `["172.18.0.0/16"]`. Only requests from these addresses may set `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`; Uplink ignores these headers from everyone else. |
 
 "next start" means the next dedicated server start, or the next time a singleplayer world is
 opened. The settings catalog in the code (`Settings.ALL`) is the source for this table.
+
+## Request checks
+
+Uplink checks every request before it reaches an endpoint:
+
+- **Host header:** only IP addresses, `localhost` and the host of `web.publicUrl` are accepted.
+  Other host names get `400`, which protects against DNS rebinding. If you open Uplink through a
+  host name, set `web.publicUrl`.
+- **Changes** (anything but `GET`/`HEAD`/`OPTIONS`) need an `Origin` header that matches the
+  page's own origin (or `web.publicUrl`) and the header `X-Uplink-CSRF: 1`. The web UI sends both;
+  scripts using API tokens will get their own rules.
+- **CORS** is off: other websites cannot read Uplink's responses in a browser.
 
 ## Errors and upgrades
 
