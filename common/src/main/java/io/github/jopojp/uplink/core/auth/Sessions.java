@@ -74,6 +74,21 @@ public final class Sessions {
         return Optional.of(new Resolved(principal, Optional.empty(), expiresAt));
     }
 
+    /** The player of a valid session ID, without updating or rotating anything. */
+    public Optional<Principal> peek(String secret) {
+        Optional<SessionStore.Entry> found = store.get(hasher.hash(secret));
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        SessionStore.Entry entry = found.get();
+        Instant now = clock.instant();
+        if (now.isAfter(entry.createdAt().plus(ABSOLUTE_LIFETIME))
+                || now.isAfter(entry.lastSeenAt().plus(IDLE_TIMEOUT))) {
+            return Optional.empty();
+        }
+        return Optional.of(new Principal(entry.player(), entry.name()));
+    }
+
     /** Remaining absolute lifetime, for the cookie's {@code Max-Age}. */
     public Duration remaining(Resolved resolved) {
         Duration left = Duration.between(clock.instant(), resolved.expiresAt());

@@ -21,6 +21,11 @@ public final class SessionAuthenticator implements Authenticator {
     }
 
     @Override
+    public Optional<Principal> recheck(Request request) {
+        return SessionCookies.read(request.headers().get("cookie")).flatMap(sessions::peek);
+    }
+
+    @Override
     public Authentication authenticate(Request request) {
         Optional<String> secret = SessionCookies.read(request.headers().get("cookie"));
         if (secret.isEmpty()) {
