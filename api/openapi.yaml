@@ -95,6 +95,60 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/server/players:
+    get:
+      operationId: getServerPlayers
+      summary: Online players
+      description: |
+        Who is online, with ping. Other players are shown with name and ping only: no position,
+        dimension, inventory or IP. Sampled once per second.
+      tags: [server]
+      x-uplink-access: player
+      responses:
+        "200":
+          description: Online players.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerList"
+              example:
+                online: 1
+                max: 20
+                players:
+                  - id: 069a79f4-44e9-4726-a5be-fca90e38aaf5
+                    name: Notch
+                    pingMs: 24
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/v1/server/dimensions:
+    get:
+      operationId: getServerDimensions
+      summary: Dimensions
+      description: |
+        Loaded chunks, entities and tick duration per dimension. `tickMs*` is the wall-clock time
+        of that dimension's own tick, not the whole server tick (MSPT). Sampled once per second.
+      tags: [server]
+      x-uplink-access: player
+      responses:
+        "200":
+          description: Dimensions of the running server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DimensionList"
+              example:
+                dimensions:
+                  - id: minecraft:overworld
+                    loadedChunks: 441
+                    entities: 312
+                    tickMsMean10s: 6.2
+                    tickMsMax10s: 14.8
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/v1/server/tick:
     get:
       operationId: getServerTick
@@ -294,6 +348,66 @@ components:
         status:
           type: string
           const: ok
+      additionalProperties: false
+    PlayerList:
+      type: object
+      required: [online, max, players]
+      properties:
+        online:
+          type: integer
+          minimum: 0
+        max:
+          type: integer
+          minimum: 0
+        players:
+          type: array
+          description: Sorted by name.
+          items:
+            $ref: "#/components/schemas/OnlinePlayer"
+      additionalProperties: false
+    OnlinePlayer:
+      type: object
+      required: [id, name, pingMs]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        pingMs:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    DimensionList:
+      type: object
+      required: [dimensions]
+      properties:
+        dimensions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dimension"
+      additionalProperties: false
+    Dimension:
+      type: object
+      required: [id, loadedChunks, entities, tickMsMean10s, tickMsMax10s]
+      properties:
+        id:
+          type: string
+          description: Dimension id, e.g. `minecraft:overworld`.
+        loadedChunks:
+          type: integer
+          minimum: 0
+        entities:
+          type: integer
+          minimum: 0
+        tickMsMean10s:
+          type: [number, "null"]
+          minimum: 0
+          description: Mean duration of this dimension's tick over the last 10 seconds of active time, in milliseconds.
+        tickMsMax10s:
+          type: [number, "null"]
+          minimum: 0
+          description: Longest tick of this dimension in the last 10 seconds of active time, in milliseconds.
       additionalProperties: false
     ServerInfo:
       type: object

@@ -3,6 +3,7 @@ package io.github.jopojp.uplink.core.http;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.server.ServerFacts;
+import io.github.jopojp.uplink.core.server.WorldSnapshot;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -35,6 +36,16 @@ public final class ServerRoutes {
                             Duration.between(facts.startedAt(), Instant.now()).toSeconds()));
             return Response.json(200, body);
         });
+        router.add(
+                "GET",
+                "/api/v1/server/players",
+                Access.PLAYER,
+                request -> Response.json(200, playerList(services.world().get())));
+        router.add(
+                "GET",
+                "/api/v1/server/dimensions",
+                Access.PLAYER,
+                request -> Response.json(200, dimensionList(services.world().get())));
         // Admins only: exact versions show which known vulnerabilities to try.
         router.add("GET", "/api/v1/server/mods", Access.ADMIN, request -> {
             List<Map<String, Object>> mods = services.facts().mods().stream()
@@ -53,6 +64,43 @@ public final class ServerRoutes {
                 "/api/v1/server/tick",
                 Access.PLAYER,
                 request -> Response.json(200, tickStatus(services.tickStats().snapshot())));
+    }
+
+    /** The {@code PlayerList} body, shared by the endpoint and the {@code server.players} event. */
+    static Map<String, Object> playerList(WorldSnapshot world) {
+        List<Map<String, Object>> players = world.players().stream()
+                .map(player -> {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("id", player.id().toString());
+                    entry.put("name", player.name());
+                    entry.put("pingMs", Math.max(0, player.pingMs()));
+                    return entry;
+                })
+                .toList();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("online", players.size());
+        body.put("max", world.maxPlayers());
+        body.put("players", players);
+        return body;
+    }
+
+    /** The {@code DimensionList} body, shared by the endpoint and the {@code server.dimensions} event. */
+    static Map<String, Object> dimensionList(WorldSnapshot world) {
+        List<Map<String, Object>> dimensions = world.dimensions().stream()
+                .map(dimension -> {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("id", dimension.id());
+                    entry.put("loadedChunks", dimension.loadedChunks());
+                    entry.put("entities", dimension.entities());
+                    entry.put(
+                            "tickMsMean10s",
+                            dimension.tickMsMean10s() == null ? null : round(dimension.tickMsMean10s()));
+                    entry.put(
+                            "tickMsMax10s", dimension.tickMsMax10s() == null ? null : round(dimension.tickMsMax10s()));
+                    return entry;
+                })
+                .toList();
+        return Map.of("dimensions", dimensions);
     }
 
     /** The {@code TickStatus} body, shared by the endpoint and the {@code server.tick} event. */

@@ -5,6 +5,7 @@ import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.auth.Sessions;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.server.ServerFacts;
+import io.github.jopojp.uplink.core.server.WorldState;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -17,10 +18,12 @@ import java.util.function.Predicate;
  * @param isAdmin the current admin check (operator level 4 and grant)
  * @param events open event streams
  * @param facts versions, loader, start time and mods of the running server
+ * @param world players and dimensions, sampled on the server thread
  */
 public record ApiServices(
         ServerFacts facts,
         TickStats tickStats,
+        WorldState world,
         Optional<Sessions> sessions,
         Optional<LoginChallenges> login,
         Predicate<Principal> isAdmin,
@@ -28,6 +31,7 @@ public record ApiServices(
     public ApiServices {
         Objects.requireNonNull(facts, "facts");
         Objects.requireNonNull(tickStats, "tickStats");
+        Objects.requireNonNull(world, "world");
         Objects.requireNonNull(events, "events");
         Objects.requireNonNull(sessions, "sessions");
         Objects.requireNonNull(login, "login");

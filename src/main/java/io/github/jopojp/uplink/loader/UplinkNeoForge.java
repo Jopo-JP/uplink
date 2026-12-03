@@ -15,6 +15,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @Mod(UplinkInfo.MOD_ID)
@@ -24,6 +26,16 @@ public final class UplinkNeoForge {
         NeoForge.EVENT_BUS.addListener((ServerStartingEvent event) -> UplinkMod.onServerStarting(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> UplinkMod.onServerStopped(event.getServer()));
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> UplinkCommand.register(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Pre event) -> {
+            if (event.getLevel() instanceof ServerLevel level) {
+                UplinkMod.onLevelTickStart(level);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post event) -> {
+            if (event.getLevel() instanceof ServerLevel level) {
+                UplinkMod.onLevelTickEnd(level);
+            }
+        });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> UplinkMod.onServerTickStart());
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> UplinkMod.onServerTickEnd());
     }

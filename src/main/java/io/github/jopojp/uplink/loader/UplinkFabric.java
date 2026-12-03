@@ -19,6 +19,8 @@ public final class UplinkFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(UplinkMod::onServerStopped);
         ServerTickEvents.START_SERVER_TICK.register(server -> UplinkMod.onServerTickStart());
         ServerTickEvents.END_SERVER_TICK.register(server -> UplinkMod.onServerTickEnd());
+        ServerTickEvents.START_WORLD_TICK.register(UplinkMod::onLevelTickStart);
+        ServerTickEvents.END_WORLD_TICK.register(UplinkMod::onLevelTickEnd);
         CommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess, environment) -> UplinkCommand.register(dispatcher));
     }

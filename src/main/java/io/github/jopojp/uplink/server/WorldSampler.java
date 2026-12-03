@@ -1,0 +1,76 @@
+package io.github.jopojp.uplink.server;
+
+import io.github.jopojp.uplink.core.metrics.TickSnapshot;
+import io.github.jopojp.uplink.core.server.LevelTicks;
+import io.github.jopojp.uplink.core.server.WorldSnapshot;
+import io.github.jopojp.uplink.core.server.WorldState;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Samples players and dimensions on the server thread once per second into a {@link WorldState},
+ * and measures each dimension's tick. Only cheap in-memory reads; no I/O.
+ */
+public final class WorldSampler {
+    private static final int SAMPLE_TICKS = 20;
+
+    private final WorldState state = new WorldState();
+    private final LevelTicks levelTicks = new LevelTicks();
+    private int ticksUntilSample;
+
+    public WorldState state() {
+        return state;
+    }
+
+    public void levelTickStarted(ServerLevel level) {
+        levelTicks.started(id(level));
+    }
+
+    public void levelTickEnded(ServerLevel level) {
+        levelTicks.ended(id(level));
+    }
+
+    /** Called on the server thread after every server tick. */
+    public void serverTickEnded(MinecraftServer server) {
+        if (--ticksUntilSample > 0) {
+            return;
+        }
+        ticksUntilSample = SAMPLE_TICKS;
+        List<WorldSnapshot.Player> players = new ArrayList<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            players.add(new WorldSnapshot.Player(player.getUUID(), player.getGameProfile().getName(), ping(player)));
+        }
+        List<WorldSnapshot.Dimension> dimensions = new ArrayList<>();
+        for (ServerLevel level : server.getAllLevels()) {
+            int entities = 0;
+            for (var ignored : level.getAllEntities()) {
+                entities++;
+            }
+            String id = id(level);
+            Optional<TickSnapshot> tick = levelTicks.snapshot(id);
+            dimensions.add(new WorldSnapshot.Dimension(
+                    id,
+                    level.getChunkSource().getLoadedChunksCount(),
+                    entities,
+                    tick.map(TickSnapshot::msptMean10s).orElse(null),
+                    tick.map(TickSnapshot::msptMax10s).orElse(null)));
+        }
+        state.set(new WorldSnapshot(players, server.getMaxPlayers(), dimensions));
+    }
+
+    private static String id(ServerLevel level) {
+        return level.dimension().location().toString();
+    }
+
+    private static int ping(ServerPlayer player) {
+        //? if >=1.20.2 {
+        /*return player.connection.latency();
+        *///?} else {
+        return player.latency;
+        //?}
+    }
+}
