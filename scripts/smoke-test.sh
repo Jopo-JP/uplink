@@ -7,8 +7,8 @@
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
 # Starts a server with the jar, checks /uplink and /uplink status via RCON, GET /api/v1/health
-# inside the container and the default config/uplink.json, then stops the server and checks the
-# shutdown log.
+# inside the container, the default config/uplink.json and the instance key (mode 600, never
+# logged), then stops the server and checks the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -89,9 +89,17 @@ config=$(docker exec "$name" cat /data/config/uplink.json 2>/dev/null || true)
 grep -q '"schemaVersion": 1' <<<"$config" || fail "config/uplink.json was not written: $config"
 echo "config -> written"
 
+mode=$(docker exec "$name" stat -c %a /data/config/uplink/instance.key 2>/dev/null || true)
+[[ "$mode" == 600 ]] || fail "instance key missing or not mode 600: '$mode'"
+key=$(docker exec "$name" cat /data/config/uplink/instance.key | tr -d '[:space:]')
+echo "instance key -> mode $mode"
+
 docker stop -t 120 "$name" >/dev/null
 logs=$(docker logs "$name" 2>&1)
 grep -q "Uplink stopped" <<<"$logs" || fail "no 'Uplink stopped' in the shutdown log"
+if grep -qF "$key" <<<"$logs"; then
+  fail "the instance key appears in the log"
+fi
 if grep -nE '\[uplink[^]]*/(ERROR|WARN)\]|ERROR\]: .*[Uu]plink' <<<"$logs"; then
   fail "Uplink logged warnings or errors"
 fi
