@@ -50,7 +50,8 @@ public final class UplinkCommand {
                             context.getSource().sendSuccess(() -> Component.literal(tps), false);
                             return 1;
                         }))
-                .then(AdminCommand.node());
+                .then(AdminCommand.node())
+                .then(SessionsCommand.node());
         dispatcher.register(root);
     }
 
