@@ -2,7 +2,12 @@ package io.github.jopojp.uplink.core.http;
 
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.metrics.TickStats;
+import io.github.jopojp.uplink.core.server.ServerFacts;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Server performance routes. See {@code api/openapi.yaml}, tag {@code server}. */
@@ -10,6 +15,39 @@ public final class ServerRoutes {
     private ServerRoutes() {}
 
     public static void register(Router router, ApiServices services) {
+        router.add("GET", "/api/v1/server", Access.PLAYER, request -> {
+            ServerFacts facts = services.facts();
+            Map<String, Object> loader = new LinkedHashMap<>();
+            loader.put("name", facts.loaderName());
+            loader.put("version", facts.loaderVersion());
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("minecraftVersion", facts.minecraftVersion());
+            body.put("loader", loader);
+            body.put("uplinkVersion", facts.uplinkVersion());
+            body.put("singleplayer", facts.singleplayer());
+            body.put(
+                    "startedAt",
+                    facts.startedAt().truncatedTo(ChronoUnit.SECONDS).toString());
+            body.put(
+                    "uptimeSeconds",
+                    Math.max(
+                            0,
+                            Duration.between(facts.startedAt(), Instant.now()).toSeconds()));
+            return Response.json(200, body);
+        });
+        // Admins only: exact versions show which known vulnerabilities to try.
+        router.add("GET", "/api/v1/server/mods", Access.ADMIN, request -> {
+            List<Map<String, Object>> mods = services.facts().mods().stream()
+                    .map(mod -> {
+                        Map<String, Object> entry = new LinkedHashMap<>();
+                        entry.put("id", mod.id());
+                        entry.put("name", mod.name());
+                        entry.put("version", mod.version());
+                        return entry;
+                    })
+                    .toList();
+            return Response.json(200, Map.of("mods", mods));
+        });
         router.add(
                 "GET",
                 "/api/v1/server/tick",

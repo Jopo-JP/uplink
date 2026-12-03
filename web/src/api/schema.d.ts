@@ -24,6 +24,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server overview
+         * @description Versions, loader and uptime of the running server (or singleplayer world).
+         */
+        get: operations["getServer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server/mods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Installed mods
+         * @description Every mod the loader reports, sorted by id. Admins only: exact versions tell an attacker
+         *     which known vulnerabilities to try.
+         */
+        get: operations["getServerMods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/server/tick": {
         parameters: {
             query?: never;
@@ -151,6 +192,31 @@ export interface components {
             /** @constant */
             status: "ok";
         };
+        ServerInfo: {
+            minecraftVersion: string;
+            loader: {
+                /** @enum {string} */
+                name: "fabric" | "forge" | "neoforge";
+                version: string;
+            };
+            uplinkVersion: string;
+            /** @description True for a world opened in singleplayer (or opened to LAN). */
+            singleplayer: boolean;
+            /**
+             * Format: date-time
+             * @description When this server (or singleplayer world) started, UTC.
+             */
+            startedAt: string;
+            uptimeSeconds: number;
+        };
+        ModList: {
+            mods: components["schemas"]["Mod"][];
+        };
+        Mod: {
+            id: string;
+            name: string;
+            version: string;
+        };
         /**
          * @description Windows count active time only: while the server is paused (singleplayer pause menu or
          *     unfocused game window) the values stay as they were and `paused` is true.
@@ -254,6 +320,74 @@ export interface operations {
                     "application/json": components["schemas"]["Health"];
                 };
             };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "minecraftVersion": "1.20.1",
+                     *       "loader": {
+                     *         "name": "forge",
+                     *         "version": "47.4.29"
+                     *       },
+                     *       "uplinkVersion": "0.2.0",
+                     *       "singleplayer": false,
+                     *       "startedAt": "2026-12-03T18:00:00Z",
+                     *       "uptimeSeconds": 7200
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ServerInfo"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getServerMods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installed mods. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "mods": [
+                     *         {
+                     *           "id": "fluxnetworks",
+                     *           "name": "Flux Networks",
+                     *           "version": "7.2.1.15"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModList"];
+                };
+            };
+            401: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

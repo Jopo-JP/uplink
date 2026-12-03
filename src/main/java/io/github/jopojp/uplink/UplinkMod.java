@@ -21,10 +21,14 @@ import io.github.jopojp.uplink.core.http.WebServers;
 import io.github.jopojp.uplink.core.http.WebUi;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.metrics.TickStats;
+import io.github.jopojp.uplink.core.server.ServerFacts;
 import io.github.jopojp.uplink.core.security.InstanceKey;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +48,7 @@ public final class UplinkMod {
         public void onStart(ServerKind kind) {
             LOGGER.info("{} starting on {} server", UplinkInfo.NAME, kind.name().toLowerCase(java.util.Locale.ROOT));
             tickStats = new TickStats();
+            facts = collectFacts(kind);
             loadInstanceKey();
             worldAccess = WorldAccess.open(server, Optional.ofNullable(instanceKey));
             startWebServer();
@@ -62,6 +67,9 @@ public final class UplinkMod {
     });
 
     private static volatile Path configDir;
+    private static volatile String loader;
+    private static volatile Supplier<List<ServerFacts.Mod>> mods = List::of;
+    private static volatile ServerFacts facts;
     private static volatile MinecraftServer server;
     private static volatile WorldAccess worldAccess;
     private static volatile InstanceKey instanceKey;
@@ -76,8 +84,10 @@ public final class UplinkMod {
     /**
      * @param configDir the loader's config directory; Uplink reads {@code uplink.json} from it
      */
-    public static void init(String loader, Path configDir) {
+    public static void init(String loader, Path configDir, Supplier<List<ServerFacts.Mod>> mods) {
         UplinkMod.configDir = configDir;
+        UplinkMod.loader = loader;
+        UplinkMod.mods = mods;
         LOGGER.info("{} {} loaded on Minecraft {} ({})", UplinkInfo.NAME, UplinkInfo.version(), MINECRAFT, loader);
     }
 
@@ -88,6 +98,30 @@ public final class UplinkMod {
 
     public static void onServerStopped(MinecraftServer server) {
         LIFECYCLE.serverStopped();
+    }
+
+    /** Versions, loader, start time and mods of the running server, if one runs. */
+    public static Optional<ServerFacts> facts() {
+        return Optional.ofNullable(facts);
+    }
+
+    private static ServerFacts collectFacts(ServerKind kind) {
+        List<ServerFacts.Mod> installed;
+        try {
+            installed = mods.get();
+        } catch (RuntimeException e) {
+            LOGGER.warn("Cannot read the mod list: {}", e.toString());
+            installed = List.of();
+        }
+        String loaderMod = loader.equals("fabric") ? "fabricloader" : loader;
+        return new ServerFacts(
+                MINECRAFT,
+                loader,
+                ServerFacts.versionOf(installed, loaderMod),
+                UplinkInfo.version(),
+                kind == ServerKind.INTEGRATED,
+                Instant.now(),
+                installed);
     }
 
     /** Grants, operator levels and sessions of the running world. */
@@ -177,7 +211,13 @@ public final class UplinkMod {
                 authenticator,
                 authorizer,
                 web.requestGuard(),
-                new ApiServices(tickStats, worldAccess.sessions(), worldAccess.login(), authorizer::isAdmin, hub),
+                new ApiServices(
+                        facts,
+                        tickStats,
+                        worldAccess.sessions(),
+                        worldAccess.login(),
+                        authorizer::isAdmin,
+                        hub),
                 webUi);
         try {
             webServer = WebServers.start(config, router);

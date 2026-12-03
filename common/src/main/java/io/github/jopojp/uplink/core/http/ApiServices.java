@@ -4,6 +4,7 @@ import io.github.jopojp.uplink.core.auth.LoginChallenges;
 import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.auth.Sessions;
 import io.github.jopojp.uplink.core.metrics.TickStats;
+import io.github.jopojp.uplink.core.server.ServerFacts;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -15,14 +16,17 @@ import java.util.function.Predicate;
  * @param login login codes; empty when logins are unavailable
  * @param isAdmin the current admin check (operator level 4 and grant)
  * @param events open event streams
+ * @param facts versions, loader, start time and mods of the running server
  */
 public record ApiServices(
+        ServerFacts facts,
         TickStats tickStats,
         Optional<Sessions> sessions,
         Optional<LoginChallenges> login,
         Predicate<Principal> isAdmin,
         EventHub events) {
     public ApiServices {
+        Objects.requireNonNull(facts, "facts");
         Objects.requireNonNull(tickStats, "tickStats");
         Objects.requireNonNull(events, "events");
         Objects.requireNonNull(sessions, "sessions");

@@ -59,7 +59,13 @@ class SessionFlowTest {
                 new SessionAuthenticator(sessions, authorizer::isAdmin),
                 authorizer,
                 RequestGuard.local(),
-                new ApiServices(ticks, Optional.of(sessions), Optional.of(login), authorizer::isAdmin, events));
+                new ApiServices(
+                        TestFacts.FACTS,
+                        ticks,
+                        Optional.of(sessions),
+                        Optional.of(login),
+                        authorizer::isAdmin,
+                        events));
         server = WebServers.start(WebServerConfig.defaults().withPort(0), router);
     }
 
