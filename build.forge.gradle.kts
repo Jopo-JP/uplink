@@ -52,6 +52,7 @@ tasks {
         )
         inputs.properties(props)
         filesMatching("META-INF/mods.toml") { expand(props) }
+        // pack.mcmeta stays in this jar only: Forge 1.20.1 warns about a mod pack without metadata.
         exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
     }
 
