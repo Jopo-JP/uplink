@@ -19,7 +19,7 @@ class JdkWebServerTest {
 
     @BeforeEach
     void start() throws Exception {
-        Router router = new Router(Authorizer.publicOnly());
+        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
         SystemRoutes.register(router);
         router.add(
                 "POST", "/echo", Access.PUBLIC, request -> Response.json(200, Map.of("bytes", request.body().length)));
@@ -29,6 +29,10 @@ class JdkWebServerTest {
     @AfterEach
     void stop() {
         server.stop();
+    }
+
+    private HttpRequest.Builder withCsrf(HttpRequest.Builder builder) {
+        return builder.header("Origin", "http://127.0.0.1:" + server.port()).header("X-Uplink-CSRF", "1");
     }
 
     private HttpResponse<String> send(HttpRequest.Builder builder, String path) throws Exception {
@@ -60,8 +64,8 @@ class JdkWebServerTest {
 
     @Test
     void acceptsBodyWithinLimit() throws Exception {
-        HttpResponse<String> response =
-                send(HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("0123456789")), "/echo");
+        HttpResponse<String> response = send(
+                withCsrf(HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("0123456789"))), "/echo");
 
         assertEquals(200, response.statusCode());
         assertEquals("{\"bytes\":10}", response.body());
@@ -69,8 +73,8 @@ class JdkWebServerTest {
 
     @Test
     void rejectsBodyOverLimit() throws Exception {
-        HttpResponse<String> response =
-                send(HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("x".repeat(17))), "/echo");
+        HttpResponse<String> response = send(
+                withCsrf(HttpRequest.newBuilder().POST(HttpRequest.BodyPublishers.ofString("x".repeat(17)))), "/echo");
 
         assertEquals(413, response.statusCode());
     }

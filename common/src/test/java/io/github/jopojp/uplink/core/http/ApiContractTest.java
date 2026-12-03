@@ -3,12 +3,14 @@ package io.github.jopojp.uplink.core.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -35,10 +37,11 @@ class ApiContractTest {
             ticks.tickEnded();
         }
         ApiServices services = new ApiServices(ticks);
-        router = ApiRoutes.create(Authorizer.publicOnly(), services);
+        router = ApiRoutes.create(Authorizer.publicOnly(), RequestGuard.local(), services);
         anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
         authorized = WebServers.start(
-                WebServerConfig.defaults().withPort(0), ApiRoutes.create((access, request) -> true, services));
+                WebServerConfig.defaults().withPort(0),
+                ApiRoutes.create((access, request) -> true, RequestGuard.local(), services));
     }
 
     @AfterAll
@@ -51,10 +54,14 @@ class ApiContractTest {
         return send(anonymous, method, path);
     }
 
-    private static HttpResponse<String> send(WebServer server, String method, String path) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
-                .method(method, HttpRequest.BodyPublishers.noBody())
-                .build();
+    private static HttpResponse<String> send(WebServer server, String method, String path, String... headers)
+            throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path));
+        for (int i = 0; i < headers.length; i += 2) {
+            builder.header(headers[i], headers[i + 1]);
+        }
+        HttpRequest request =
+                builder.method(method, HttpRequest.BodyPublishers.noBody()).build();
         return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
@@ -104,12 +111,31 @@ class ApiContractTest {
     @Test
     void errorsAreProblemDetails() throws Exception {
         HttpResponse<String> notFound = send("GET", "/api/v1/does-not-exist");
-        HttpResponse<String> notAllowed = send("DELETE", "/api/v1/health");
+        HttpResponse<String> forbidden = send("DELETE", "/api/v1/health");
+        HttpResponse<String> notAllowed = send(
+                anonymous,
+                "DELETE",
+                "/api/v1/health",
+                "Origin",
+                "http://127.0.0.1:" + anonymous.port(),
+                "X-Uplink-CSRF",
+                "1");
 
         assertEquals(404, notFound.statusCode());
+        assertEquals(403, forbidden.statusCode(), "writes without Origin and CSRF header are rejected");
         assertEquals(405, notAllowed.statusCode());
-        ApiContract.assertValid("/components/schemas/Problem", notFound.body());
-        ApiContract.assertValid("/components/schemas/Problem", notAllowed.body());
+        for (HttpResponse<String> response : List.of(notFound, forbidden, notAllowed)) {
+            ApiContract.assertValid("/components/schemas/Problem", response.body());
+        }
+    }
+
+    @Test
+    void corsStaysOff() throws Exception {
+        HttpResponse<String> response = send(anonymous, "GET", "/api/v1/health", "Origin", "http://evil.example");
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().map().keySet().stream()
+                .noneMatch(name -> name.toLowerCase(Locale.ROOT).startsWith("access-control-")));
     }
 
     @Test
