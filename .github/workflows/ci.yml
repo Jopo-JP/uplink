@@ -105,8 +105,9 @@ jobs:
               - 'pnpm-lock.yaml'
             api:
               - 'api/**'
+              - 'redocly.yaml'
 
-  # web and api are placeholders until M2.
+  # web is a placeholder until M2.
   mod:
     name: Mod build and tests
     needs: changes
@@ -161,10 +162,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Lint
-        run: |
-          if [ ! -d api ]; then echo "No OpenAPI spec yet (M2)."; exit 0; fi
-          echo "::error::OpenAPI spec exists but CI job is not wired up yet."; exit 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Lint OpenAPI spec
+        run: npx --yes @redocly/cli@2.87.0 lint api/openapi.yaml
 
   ci-ok:
     name: ci-ok
