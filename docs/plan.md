@@ -15,16 +15,18 @@ vulnerability reporting is on; CI verified on PR #37.
 **M0 Foundation is complete.** Renovate (Mend, Community plan, interactive mode) is active;
 there is no onboarding PR because `renovate.json` already exists.
 
-**M1 Architecture PoC is in progress.** Done: build spike with Stonecutter 0.10 and per-loader
+**M1 Architecture PoC is complete** (2026-12-03): build with Stonecutter 0.10 and per-loader
 scripts (#4, ADR 0002), Spotless for `common/` (#5), lifecycle on the logical server (#6),
-embedded JDK HTTP server with `GET /api/v1/health` and Redocly lint in CI (#7), `/uplink`
-command with Uplink's own permission check (#8), dedicated-server smoke tests for all four
-targets in CI (`scripts/smoke-test.sh` in `itzg/minecraft-server`: `/uplink`, `/uplink status`
-via RCON, health endpoint, clean stop) and CodeQL `java-kotlin` (#9).
+embedded JDK HTTP server with `GET /api/v1/health` (#7), `/uplink` command with Uplink's own
+permission check (#8), dedicated-server smoke tests for all four targets in CI and CodeQL
+`java-kotlin` (#9). Singleplayer checklist (#10) passed on 1.20.1 Forge with the Mojang
+launcher; the other targets are covered by CI on dedicated servers and get the full checklist
+before the first release. Automating the integrated-server checks: #49.
 
 Open next steps, in order:
 
-1. [ ] Run the singleplayer checklist (#10), then close M1.
+1. [ ] Decide on release 0.1.0 (release PR #42).
+2. [ ] Start **M2** vertical slice (see §16).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
