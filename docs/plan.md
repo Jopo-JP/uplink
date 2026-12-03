@@ -25,7 +25,8 @@ before the first release. Automating the integrated-server checks: #49.
 
 **v0.1.0** is released on GitHub (M1 state, not on Modrinth/CurseForge).
 
-**M2 Vertical slice is in progress.** Done: config file `config/uplink.json` with schema version,
+**M2 Vertical slice is complete** (2026-12-03). The maintainer logged in with `/uplink link` in a
+real client and saw live TPS in the browser. Done: config file `config/uplink.json` with schema version,
 migrations and per-setting fallback (#11, [docs/configuration.md](configuration.md)), instance key
 with HKDF-derived purpose keys, HMAC secret hashing and the key fingerprint check (#12). Until
 SQLite arrives in M4, credentials are stored in a small file store in `<world>/uplink/` behind a
@@ -51,8 +52,10 @@ client-side routes, strict self-only CSP (#18).
 
 Open next steps, in order:
 
-1. [ ] Maintainer runs singleplayer checklist row 10 (login by code in a real client) and checks
-   the page on a phone; then close M2 and release 0.2.0 (release PR).
+1. [ ] Release 0.2.0 (release PR, after the maintainer agrees).
+2. [ ] Start **M3** (dashboard): all MVP metrics, mockups with real data, the visual identity
+   (impeccable, on top of shadcn/ui), personal settings, API tokens, Playwright E2E. Known
+   follow-ups: paused singleplayer TPS (#65), spark source (#55).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
