@@ -51,7 +51,8 @@ public final class UplinkCommand {
                             return 1;
                         }))
                 .then(AdminCommand.node())
-                .then(SessionsCommand.node());
+                .then(SessionsCommand.node())
+                .then(LinkCommand.node());
         dispatcher.register(root);
     }
 
