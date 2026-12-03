@@ -1,7 +1,9 @@
 package io.github.jopojp.uplink.core.metrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -110,5 +112,50 @@ class TickStatsTest {
         stats.tickEnded();
 
         assertEquals(0, stats.snapshot().ticks());
+    }
+
+    @Test
+    void pausedTimeDoesNotCountAsLostTicks() {
+        ticks(400, 5, 50); // 20 s at 20 TPS
+        now += TimeUnit.SECONDS.toNanos(45); // paused, e.g. the game lost focus
+        ticks(100, 5, 50); // 5 s at 20 TPS
+
+        TickSnapshot snapshot = stats.snapshot();
+
+        assertEquals(20.0, snapshot.tps10s(), 0.05);
+        assertEquals(20.0, snapshot.tps1m(), 0.05);
+        assertFalse(snapshot.paused());
+    }
+
+    @Test
+    void whilePausedTheLastValuesStayAndPausedIsReported() {
+        ticks(400, 5, 50);
+        now += TimeUnit.SECONDS.toNanos(30);
+
+        TickSnapshot snapshot = stats.snapshot();
+
+        assertTrue(snapshot.paused());
+        assertEquals(20.0, snapshot.tps10s(), 0.05);
+        assertEquals(5.0, snapshot.msptMean10s(), 0.001);
+    }
+
+    @Test
+    void shortGapsBetweenTicksAreNotAPause() {
+        ticks(100, 5, 50);
+        now += TimeUnit.MILLISECONDS.toNanos(500); // a slow moment, but not a pause
+
+        assertFalse(stats.snapshot().paused());
+    }
+
+    @Test
+    void aHangingTickIsNotAPause() {
+        ticks(200, 5, 50);
+        stats.tickStarted();
+        now += TimeUnit.SECONDS.toNanos(30);
+
+        TickSnapshot snapshot = stats.snapshot();
+
+        assertFalse(snapshot.paused());
+        assertEquals(0.0, snapshot.tps10s());
     }
 }
