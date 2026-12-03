@@ -40,10 +40,13 @@ thread ([docs/permissions.md](permissions.md)), request guards: Host validation,
 hashes and key fingerprint check, 30 d absolute / 7 d idle, new ID on role change,
 `GET`/`DELETE /api/v1/session`, `/uplink sessions`. Login by code: `POST /api/v1/login/challenges`
 and `/session`, `/uplink link`, one use per code, player lockout and IP/global limits (#15).
+SSE: `GET /api/v1/events` with `server.tick` every second, one writer per stream, re-authorization
+before every event and once per second without session side effects, bounded queues, 10 s write
+timeout, 64/4 stream limits ([api/sse.md](../api/sse.md), #17).
 
 Open next steps, in order:
 
-1. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
+1. [ ] Minimal web page with login and live TPS (#18), then close M2.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
