@@ -36,7 +36,8 @@ harmless on a dedicated server because operator level 4 on the target server is 
 
 ## Logging in
 
-1. Open the Uplink page in the browser. It shows a six-character code, valid for 60 seconds.
+1. Open the Uplink page in the browser (by default `http://127.0.0.1:25580` on the server
+   machine, or your `web.publicUrl`). It shows a six-character code, valid for 60 seconds.
    Clicking it copies the command.
 2. In game, type `/uplink link <code>` (e.g. `/uplink link K7Q2MX`). Upper or lower case and
    spaces do not matter.

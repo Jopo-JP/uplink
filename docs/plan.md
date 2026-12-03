@@ -45,12 +45,14 @@ before every event and once per second without session side effects, bounded que
 timeout, 64/4 stream limits ([api/sse.md](../api/sse.md), #17). Web UI scaffold in `web/` (React,
 Vite, TypeScript, Tailwind, shadcn/ui defaults, i18next, client generated from the spec): login
 by code and live TPS via SSE; `web` CI job and CodeQL `javascript-typescript` (part of #18). The
-visual identity is deliberately deferred to M3.
+visual identity is deliberately deferred to M3. The mod serves the UI from the jar (`uplink-web/`,
+built by Gradle via pnpm): gzip, immutable caching for hashed assets, `index.html` fallback for
+client-side routes, strict self-only CSP (#18).
 
 Open next steps, in order:
 
-1. [ ] Bundle the web UI into the mod jar and serve it (precompressed assets, cache headers, CSP)
-   to finish #18, then run the singleplayer checklist (row 10: login) and close M2.
+1. [ ] Maintainer runs singleplayer checklist row 10 (login by code in a real client) and checks
+   the page on a phone; then close M2 and release 0.2.0 (release PR).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
