@@ -58,14 +58,51 @@ final class JdkWebServer implements WebServer {
     }
 
     private void handle(HttpExchange exchange, Router router) throws IOException {
-        try (exchange) {
-            Response response = readRequest(exchange)
+        Response response;
+        try {
+            response = readRequest(exchange)
                     .map(router::dispatch)
                     .orElseGet(() -> Response.problem(413, "Content Too Large"));
+        } catch (IOException e) {
+            LOGGER.debug("HTTP connection error", e);
+            exchange.close();
+            return;
+        }
+        if (response.stream() != null && !exchange.getRequestMethod().equalsIgnoreCase("HEAD")) {
+            openStream(exchange, response);
+            return;
+        }
+        try (exchange) {
             write(exchange, response);
         } catch (IOException e) {
             LOGGER.debug("HTTP connection error", e);
         }
+    }
+
+    /** Sends the headers and hands the open exchange to the stream; it closes the exchange. */
+    private static void openStream(HttpExchange exchange, Response response) {
+        try {
+            setHeaders(exchange, response);
+            exchange.getResponseHeaders().set("X-Accel-Buffering", "no");
+            exchange.sendResponseHeaders(response.status(), 0);
+        } catch (IOException e) {
+            LOGGER.debug("HTTP connection error", e);
+            exchange.close();
+            return;
+        }
+        OutputStream out = exchange.getResponseBody();
+        response.stream().accept(new EventSink() {
+            @Override
+            public void write(byte[] bytes) throws IOException {
+                out.write(bytes);
+                out.flush();
+            }
+
+            @Override
+            public void close() {
+                exchange.close();
+            }
+        });
     }
 
     private java.util.Optional<Request> readRequest(HttpExchange exchange) throws IOException {
@@ -102,7 +139,7 @@ final class JdkWebServer implements WebServer {
                 remote));
     }
 
-    private static void write(HttpExchange exchange, Response response) throws IOException {
+    private static void setHeaders(HttpExchange exchange, Response response) {
         var responseHeaders = exchange.getResponseHeaders();
         if (response.contentType() != null) {
             responseHeaders.set("Content-Type", response.contentType() + "; charset=utf-8");
@@ -111,6 +148,10 @@ final class JdkWebServer implements WebServer {
         responseHeaders.set("Cache-Control", "no-store");
         response.headers().forEach(responseHeaders::set);
         response.cookies().forEach(cookie -> responseHeaders.add("Set-Cookie", cookie));
+    }
+
+    private static void write(HttpExchange exchange, Response response) throws IOException {
+        setHeaders(exchange, response);
         byte[] body = response.body();
         boolean head = exchange.getRequestMethod().equalsIgnoreCase("HEAD");
         exchange.sendResponseHeaders(response.status(), head || body.length == 0 ? -1 : body.length);

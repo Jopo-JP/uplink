@@ -7,16 +7,24 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * An HTTP response, independent of the transport.
  *
  * @param contentType media type of the body, or null for an empty body
  * @param cookies values for {@code Set-Cookie} headers
+ * @param stream for an event stream: receives the open connection instead of {@code body}; else null
  */
-public record Response(int status, String contentType, byte[] body, Map<String, String> headers, List<String> cookies) {
+public record Response(
+        int status,
+        String contentType,
+        byte[] body,
+        Map<String, String> headers,
+        List<String> cookies,
+        Consumer<EventSink> stream) {
     // serializeNulls: documented fields are always present; "no value" is an explicit null.
-    private static final Gson GSON =
+    static final Gson GSON =
             new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
 
     public Response {
@@ -25,7 +33,12 @@ public record Response(int status, String contentType, byte[] body, Map<String, 
     }
 
     public Response(int status, String contentType, byte[] body, Map<String, String> headers) {
-        this(status, contentType, body, headers, List.of());
+        this(status, contentType, body, headers, List.of(), null);
+    }
+
+    /** A {@code text/event-stream} response; {@code stream} gets the open connection. */
+    public static Response eventStream(Consumer<EventSink> stream) {
+        return new Response(200, "text/event-stream", new byte[0], Map.of(), List.of(), stream);
     }
 
     public static Response json(int status, Object value) {
@@ -50,7 +63,7 @@ public record Response(int status, String contentType, byte[] body, Map<String, 
     public Response withHeader(String name, String value) {
         Map<String, String> copy = new LinkedHashMap<>(headers);
         copy.put(name, value);
-        return new Response(status, contentType, body, copy, cookies);
+        return new Response(status, contentType, body, copy, cookies, stream);
     }
 
     public Response withCookies(List<String> more) {
@@ -59,6 +72,6 @@ public record Response(int status, String contentType, byte[] body, Map<String, 
         }
         List<String> copy = new ArrayList<>(cookies);
         copy.addAll(more);
-        return new Response(status, contentType, body, headers, copy);
+        return new Response(status, contentType, body, headers, copy, stream);
     }
 }
