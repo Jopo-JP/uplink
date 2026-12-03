@@ -84,6 +84,9 @@ status=$(rcon uplink status)
 echo "/uplink status -> $status"
 [[ "$status" == *"Web server: listening on http://127.0.0.1:25580"* ]] || fail "/uplink status returned: $status"
 [[ "$status" =~ Server:\ $loader\ [0-9][^,]*,\ [0-9]+\ mods ]] || fail "/uplink status shows no loader version: $status"
+[[ "$status" =~ Players:\ 0/20 ]] || fail "/uplink status shows no player count: $status"
+[[ "$status" =~ minecraft:overworld:\ [1-9][0-9]*\ chunks,\ [0-9]+\ entities,\ tick\ [0-9]+\.[0-9]\ ms ]] ||
+  fail "/uplink status shows no overworld sample: $status"
 # Right after start the server is still warming up, so only the format is checked.
 [[ "$status" =~ TPS\ [0-9]+\.[0-9]\ \(1m\ [0-9]+\.[0-9]\),\ MSPT ]] || fail "/uplink status shows no TPS: $status"
 
