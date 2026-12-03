@@ -43,6 +43,58 @@ paths:
                 status: ok
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/server:
+    get:
+      operationId: getServer
+      summary: Server overview
+      description: Versions, loader and uptime of the running server (or singleplayer world).
+      tags: [server]
+      x-uplink-access: player
+      responses:
+        "200":
+          description: Server overview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerInfo"
+              example:
+                minecraftVersion: 1.20.1
+                loader:
+                  name: forge
+                  version: 47.4.29
+                uplinkVersion: 0.2.0
+                singleplayer: false
+                startedAt: "2026-12-03T18:00:00Z"
+                uptimeSeconds: 7200
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/v1/server/mods:
+    get:
+      operationId: getServerMods
+      summary: Installed mods
+      description: |
+        Every mod the loader reports, sorted by id. Admins only: exact versions tell an attacker
+        which known vulnerabilities to try.
+      tags: [server]
+      x-uplink-access: admin
+      responses:
+        "200":
+          description: Installed mods.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModList"
+              example:
+                mods:
+                  - id: fluxnetworks
+                    name: Flux Networks
+                    version: 7.2.1.15
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/v1/server/tick:
     get:
       operationId: getServerTick
@@ -242,6 +294,55 @@ components:
         status:
           type: string
           const: ok
+      additionalProperties: false
+    ServerInfo:
+      type: object
+      required: [minecraftVersion, loader, uplinkVersion, singleplayer, startedAt, uptimeSeconds]
+      properties:
+        minecraftVersion:
+          type: string
+        loader:
+          type: object
+          required: [name, version]
+          properties:
+            name:
+              type: string
+              enum: [fabric, forge, neoforge]
+            version:
+              type: string
+          additionalProperties: false
+        uplinkVersion:
+          type: string
+        singleplayer:
+          type: boolean
+          description: True for a world opened in singleplayer (or opened to LAN).
+        startedAt:
+          type: string
+          format: date-time
+          description: When this server (or singleplayer world) started, UTC.
+        uptimeSeconds:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    ModList:
+      type: object
+      required: [mods]
+      properties:
+        mods:
+          type: array
+          items:
+            $ref: "#/components/schemas/Mod"
+      additionalProperties: false
+    Mod:
+      type: object
+      required: [id, name, version]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
       additionalProperties: false
     TickStatus:
       type: object

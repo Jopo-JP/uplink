@@ -51,6 +51,18 @@ public final class UplinkCommand {
                                     tick.tps1m(),
                                     mspt,
                                     tick.paused() ? " (paused)" : "");
+                            UplinkMod.facts().ifPresent(facts -> {
+                                long minutes = java.time.Duration.between(facts.startedAt(), java.time.Instant.now())
+                                        .toMinutes();
+                                String server = String.format(
+                                        Locale.ROOT,
+                                        "Server: %s %s, %d mods, up %d min",
+                                        facts.loaderName(),
+                                        facts.loaderVersion(),
+                                        facts.mods().size(),
+                                        minutes);
+                                context.getSource().sendSuccess(() -> Component.literal(server), false);
+                            });
                             context.getSource().sendSuccess(() -> Component.literal("Web server: " + web), false);
                             context.getSource().sendSuccess(() -> Component.literal(tps), false);
                             return 1;
