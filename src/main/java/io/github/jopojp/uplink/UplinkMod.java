@@ -5,9 +5,9 @@ import io.github.jopojp.uplink.core.UplinkInfo;
 import io.github.jopojp.uplink.core.UplinkLifecycle;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
+import io.github.jopojp.uplink.core.http.ApiRoutes;
 import io.github.jopojp.uplink.core.http.Authorizer;
 import io.github.jopojp.uplink.core.http.Router;
-import io.github.jopojp.uplink.core.http.SystemRoutes;
 import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
 import io.github.jopojp.uplink.core.http.WebServerUnavailableException;
@@ -116,8 +116,7 @@ public final class UplinkMod {
             LOGGER.info("Web server disabled in the config");
             return;
         }
-        Router router = new Router(Authorizer.publicOnly());
-        SystemRoutes.register(router);
+        Router router = ApiRoutes.create(Authorizer.publicOnly());
         try {
             webServer = WebServers.start(config, router);
             webServerUrl = "http://" + config.bind() + ":" + webServer.port();
