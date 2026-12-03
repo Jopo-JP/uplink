@@ -7,6 +7,7 @@ import io.github.jopojp.uplink.core.UplinkInfo;
 import io.github.jopojp.uplink.core.command.CommandAccess;
 import io.github.jopojp.uplink.core.command.CommandPermissions;
 import io.github.jopojp.uplink.core.command.CommandSender;
+import io.github.jopojp.uplink.core.metrics.JvmStats;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.server.WorldSnapshot;
 import java.util.Locale;
@@ -66,6 +67,16 @@ public final class UplinkCommand {
                             });
                             context.getSource().sendSuccess(() -> Component.literal("Web server: " + web), false);
                             context.getSource().sendSuccess(() -> Component.literal(tps), false);
+                            JvmStats.Snapshot jvm = JvmStats.snapshot();
+                            String memory = String.format(
+                                    Locale.ROOT,
+                                    "JVM: %.1f / %.1f GiB, CPU %s",
+                                    jvm.usedBytes() / 1073741824.0,
+                                    jvm.maxBytes() / 1073741824.0,
+                                    jvm.processCpuLoad() == null
+                                            ? "-"
+                                            : String.format(Locale.ROOT, "%.0f%%", jvm.processCpuLoad() * 100));
+                            context.getSource().sendSuccess(() -> Component.literal(memory), false);
                             WorldSnapshot world = UplinkMod.world();
                             String players = String.format(
                                     Locale.ROOT, "Players: %d/%d", world.players().size(), world.maxPlayers());
