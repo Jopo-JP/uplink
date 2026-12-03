@@ -167,7 +167,7 @@ public final class UplinkMod {
                 authenticator,
                 authorizer,
                 web.requestGuard(),
-                new ApiServices(tickStats, worldAccess.sessions(), authorizer::isAdmin));
+                new ApiServices(tickStats, worldAccess.sessions(), worldAccess.login(), authorizer::isAdmin));
         try {
             webServer = WebServers.start(config, router);
             webServerUrl = "http://" + config.bind() + ":" + webServer.port();

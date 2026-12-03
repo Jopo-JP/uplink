@@ -43,7 +43,7 @@ class ApiContractTest {
             ticks.tickStarted();
             ticks.tickEnded();
         }
-        ApiServices services = new ApiServices(ticks, Optional.empty(), principal -> false);
+        ApiServices services = new ApiServices(ticks, Optional.empty(), Optional.empty(), principal -> false);
         router = ApiRoutes.create(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local(), services);
         anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
         authorized = WebServers.start(
