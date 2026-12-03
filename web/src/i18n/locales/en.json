@@ -27,21 +27,106 @@
     "logout": "Log out"
   },
   "tick": {
-    "title": "Server performance",
-    "tps": "TPS",
-    "tps10s": "last 10 s",
-    "tps1m": "1 min",
-    "mspt": "MSPT",
-    "msptMean": "mean",
-    "msptMax": "max",
-    "ms": "{{value}} ms",
-    "noTicks": "No tick finished in the last 10 s",
-    "status": {
-      "connecting": "Connecting…",
-      "live": "Live",
-      "reconnecting": "Reconnecting…",
-      "paused": "Paused"
+    "tps10s": "TPS, last 10 s",
+    "tps1m": "TPS, last minute",
+    "msptMean": "MSPT, mean",
+    "msptMax": "MSPT, max",
+    "ms": "{{value}} ms"
+  },
+  "nav": {
+    "label": "Main",
+    "overview": "Overview",
+    "players": "Players",
+    "dimensions": "Dimensions",
+    "server": "Server"
+  },
+  "health": {
+    "state": {
+      "ok": "Running smoothly",
+      "strained": "Strained",
+      "critical": "Critical",
+      "paused": "Paused",
+      "unknown": "No data"
     },
-    "pausedHint": "The server is paused (pause menu or game window in the background). Values resume when it runs again."
+    "verdict": {
+      "ok": "Everything is running smoothly",
+      "strained": "The server is under strain",
+      "critical": "The server is struggling",
+      "paused": "The server is paused",
+      "unknown": "Waiting for data…"
+    },
+    "area": {
+      "tick": "Tick",
+      "memory": "Memory",
+      "cpu": "CPU"
+    },
+    "reason": {
+      "tickSmooth": "{{tps}} TPS, {{mspt}} ms per tick",
+      "tickSlow": "{{tps}} TPS, slightly behind ({{mspt}} ms per tick)",
+      "tickLagging": "{{tps}} TPS, the server is lagging ({{mspt}} ms per tick)",
+      "tickPaused": "Paused (pause menu or game window in the background)",
+      "dimensionLight": "{{ms}} ms per tick · {{chunks}} chunks · {{entities}} entities",
+      "dimensionBusy": "{{ms}} ms per tick, uses a large part of the tick · {{chunks}} chunks · {{entities}} entities",
+      "dimensionHeavy": "{{ms}} ms per tick, most of the tick · {{chunks}} chunks · {{entities}} entities",
+      "dimensionIdle": "Not ticking right now (no players or loaded chunks)",
+      "memoryOk": "{{percent}} % of the maximum in use",
+      "memoryHigh": "{{percent}} % of the maximum in use, getting full",
+      "memoryFull": "{{percent}} % of the maximum in use, nearly full",
+      "cpuOk": "{{percent}} % of all CPU cores",
+      "cpuHigh": "{{percent}} % of all CPU cores, busy",
+      "cpuMaxed": "{{percent}} % of all CPU cores, at the limit",
+      "noData": "No data yet"
+    }
+  },
+  "overview": {
+    "summary": "{{tps}} TPS · {{mspt}} ms per tick · {{online}} of {{max}} players online",
+    "health": "Health",
+    "numbers": "Numbers",
+    "online_one": "{{count}} player online",
+    "online_other": "{{count}} players online",
+    "allPlayers": "All players"
+  },
+  "players": {
+    "count": "{{online}} of {{max}} online",
+    "none": "Nobody is online.",
+    "name": "Player",
+    "pingHeader": "Ping",
+    "ping": "{{ms}} ms",
+    "privacy": "Other players are shown with name and ping only."
+  },
+  "dimensions": {
+    "explain": "Tick time is how long each dimension takes per tick. All dimensions share the 50 ms budget of one tick (20 TPS).",
+    "name": "Dimension",
+    "tickMean": "Tick, mean (ms)",
+    "tickMax": "Tick, max (ms)",
+    "chunks": "Loaded chunks",
+    "entities": "Entities"
+  },
+  "server": {
+    "minecraft": "Minecraft",
+    "version": "Version",
+    "loader": "Loader",
+    "uplink": "Uplink",
+    "uptime": "Uptime",
+    "kind": "Kind",
+    "singleplayer": "Singleplayer world",
+    "dedicated": "Dedicated server",
+    "java": "Java",
+    "memory": "Memory used",
+    "ofMax": "of {{max}}",
+    "committed": "Memory reserved",
+    "cpuProcess": "CPU, server",
+    "cpuSystem": "CPU, whole machine",
+    "javaVersion": "Java version",
+    "processors": "CPU cores",
+    "mods_one": "{{count}} mod",
+    "mods_other": "{{count}} mods",
+    "modsLoading": "Mods",
+    "filterMods": "Filter mods",
+    "noMods": "No mod matches the filter.",
+    "modName": "Name",
+    "modId": "ID",
+    "modVersion": "Version",
+    "modsAdminOnly": "Only admins see the mod list: exact versions tell attackers which known vulnerabilities to try."
   }
 }
