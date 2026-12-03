@@ -7,11 +7,11 @@
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
 # Starts a server with the jar and checks: /uplink and /uplink status (incl. TPS) via RCON;
-# inside the container GET /api/v1/health, that /api/v1/server/tick needs a login, that an
-# unknown Host header is rejected and that a login challenge can be created and polled; admin
-# grant/revoke and world/uplink/admins.json; the session store's key fingerprint and /uplink
-# sessions revoke; the default config/uplink.json; the instance key (mode 600, never logged).
-# Then stops the server and checks the shutdown log.
+# inside the container GET /api/v1/health, that /api/v1/server/tick and /api/v1/events need a
+# login, that an unknown Host header is rejected and that a login challenge can be created and
+# polled; admin grant/revoke and world/uplink/admins.json; the session store's key fingerprint and
+# /uplink sessions revoke; the default config/uplink.json; the instance key (mode 600, never
+# logged). Then stops the server and checks the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -104,6 +104,10 @@ csrf=("Host: localhost:25580" "Origin: http://localhost:25580" "X-Uplink-CSRF: 1
 tick=$(status_line "$(http GET /api/v1/server/tick "Host: localhost")")
 echo "tick (anonymous) -> $tick"
 [[ "$tick" == "HTTP/1.1 401 Unauthorized" ]] || fail "/api/v1/server/tick without login: $tick"
+
+events=$(status_line "$(http GET /api/v1/events "Host: localhost" "Accept: text/event-stream")")
+echo "events (anonymous) -> $events"
+[[ "$events" == "HTTP/1.1 401 Unauthorized" ]] || fail "/api/v1/events without login: $events"
 
 health=$(http GET /api/v1/health "Host: localhost")
 echo "health -> $(status_line "$health") ${health##*$'\n'}"
