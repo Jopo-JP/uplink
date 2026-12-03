@@ -49,7 +49,8 @@ public final class UplinkCommand {
                             context.getSource().sendSuccess(() -> Component.literal("Web server: " + web), false);
                             context.getSource().sendSuccess(() -> Component.literal(tps), false);
                             return 1;
-                        }));
+                        }))
+                .then(AdminCommand.node());
         dispatcher.register(root);
     }
 
