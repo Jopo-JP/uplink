@@ -35,11 +35,15 @@ draft in `api/sse.md` (#13). TPS/MSPT from tick hooks on every loader, `GET /api
 #55. Roles and admin grant: `RoleAuthorizer` (player = authenticated, admin = OP 4 + grant),
 `/uplink admin grant|revoke|list`, grants in `<world>/uplink/admins.json` written off the server
 thread ([docs/permissions.md](permissions.md)), request guards: Host validation, CSRF (Origin +
-`X-Uplink-CSRF`), CORS off, `web.publicUrl` and `web.trustedProxies` (#16).
+`X-Uplink-CSRF`), CORS off, `web.publicUrl` and `web.trustedProxies` (#16). Sessions (part of
+#15): fixed pipeline guard -> authenticator -> authorizer, `<world>/uplink/sessions.json` with HMAC
+hashes and key fingerprint check, 30 d absolute / 7 d idle, new ID on role change,
+`GET`/`DELETE /api/v1/session`, `/uplink sessions`.
 
 Open next steps, in order:
 
-1. [ ] Login by code and sessions (#15).
+1. [ ] Login by code (#15): challenge with a 6-char code and 60 s countdown, `/uplink link`,
+   one attempt per code, lockouts and rate limits.
 2. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.

@@ -33,3 +33,21 @@ grant takes effect on the next request.
 
 Grants are world data: `<world>/uplink/admins.json`. They travel with a copied world, which is
 harmless on a dedicated server because operator level 4 on the target server is still required.
+
+## Browser sessions
+
+After logging in, a browser keeps an `uplink_session` cookie (`HttpOnly`, `SameSite=Strict`,
+`Secure` behind HTTPS). It is valid for 30 days after login and expires after 7 days without
+use. When a player's role changes (admin or not), the browser gets a new session ID on its next
+request and the old one stops working.
+
+```text
+/uplink sessions                    list the browsers logged in with your account
+/uplink sessions revoke             log all of them out
+/uplink sessions revoke <player>    (admins) log out all browsers of a player
+```
+
+Sessions are stored per world in `<world>/uplink/sessions.json`, only as HMAC hashes made with
+the instance key. If the key changed (copied world, deleted `instance.key`), Uplink deletes all
+sessions on start; see [configuration.md](configuration.md#instance-key).
+
