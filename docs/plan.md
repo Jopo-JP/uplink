@@ -30,13 +30,14 @@ migrations and per-setting fallback (#11, [docs/configuration.md](configuration.
 with HKDF-derived purpose keys, HMAC secret hashing and the key fingerprint check (#12). Until
 SQLite arrives in M4, credentials are stored in a small file store in `<world>/uplink/` behind a
 store interface (with #15). OpenAPI conventions and contract tests against the spec, SSE contract
-draft in `api/sse.md` (#13).
+draft in `api/sse.md` (#13). TPS/MSPT from tick hooks on every loader, `GET /api/v1/server/tick`
+(player access, so 401 until #16) and TPS in `/uplink status` (#14); spark as optional source:
+#55.
 
 Open next steps, in order:
 
-1. [ ] Measure TPS and MSPT (#14).
-2. [ ] Central default-deny authorization (#16), login by code and sessions (#15).
-3. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
+1. [ ] Central default-deny authorization (#16), login by code and sessions (#15).
+2. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
