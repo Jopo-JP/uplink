@@ -23,7 +23,7 @@ dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
     loomx.applyMojangMappings()
     modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
-    fapi("fabric-api-base", "fabric-lifecycle-events-v1")
+    fapi("fabric-api-base", "fabric-lifecycle-events-v1", "fabric-command-api-v2")
 }
 
 loom {
@@ -52,7 +52,7 @@ tasks {
         )
         inputs.properties(props)
         filesMatching("fabric.mod.json") { expand(props) }
-        exclude("META-INF/mods.toml", "META-INF/neoforge.mods.toml")
+        exclude("META-INF/mods.toml", "META-INF/neoforge.mods.toml", "pack.mcmeta")
     }
 
     withType<Jar> {

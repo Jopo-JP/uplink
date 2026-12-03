@@ -2,7 +2,9 @@ package io.github.jopojp.uplink.loader;
 
 //? if fabric {
 /*import io.github.jopojp.uplink.UplinkMod;
+import io.github.jopojp.uplink.command.UplinkCommand;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 
 public final class UplinkFabric implements ModInitializer {
@@ -11,6 +13,8 @@ public final class UplinkFabric implements ModInitializer {
         UplinkMod.init("fabric");
         ServerLifecycleEvents.SERVER_STARTING.register(UplinkMod::onServerStarting);
         ServerLifecycleEvents.SERVER_STOPPED.register(UplinkMod::onServerStopped);
+        CommandRegistrationCallback.EVENT.register(
+                (dispatcher, registryAccess, environment) -> UplinkCommand.register(dispatcher));
     }
 }
 *///?}
