@@ -3,6 +3,8 @@ package io.github.jopojp.uplink;
 import io.github.jopojp.uplink.core.ServerKind;
 import io.github.jopojp.uplink.core.UplinkInfo;
 import io.github.jopojp.uplink.core.UplinkLifecycle;
+import io.github.jopojp.uplink.core.config.ConfigLoader;
+import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.http.Authorizer;
 import io.github.jopojp.uplink.core.http.Router;
 import io.github.jopojp.uplink.core.http.SystemRoutes;
@@ -10,6 +12,7 @@ import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
 import io.github.jopojp.uplink.core.http.WebServerUnavailableException;
 import io.github.jopojp.uplink.core.http.WebServers;
+import java.nio.file.Path;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
@@ -40,12 +43,17 @@ public final class UplinkMod {
         }
     });
 
+    private static volatile Path configDir;
     private static volatile WebServer webServer;
     private static volatile String webServerUrl;
 
     private UplinkMod() {}
 
-    public static void init(String loader) {
+    /**
+     * @param configDir the loader's config directory; Uplink reads {@code uplink.json} from it
+     */
+    public static void init(String loader, Path configDir) {
+        UplinkMod.configDir = configDir;
         LOGGER.info("{} {} loaded on Minecraft {} ({})", UplinkInfo.NAME, VERSION, MINECRAFT, loader);
     }
 
@@ -62,9 +70,19 @@ public final class UplinkMod {
         return Optional.ofNullable(webServerUrl);
     }
 
-    // TODO(#11): read settings from config/uplink.json instead of the defaults.
+    /** Reads {@code uplink.json} on every server start, so edits apply to the next start or world. */
+    private static UplinkConfig loadConfig() {
+        Path file = configDir.resolve("uplink.json");
+        ConfigLoader.Result result = ConfigLoader.standard().load(file);
+        result.problems().forEach(problem -> LOGGER.warn("Config: {}", problem));
+        if (result.written()) {
+            LOGGER.info("Wrote config {}", file);
+        }
+        return result.config();
+    }
+
     private static void startWebServer() {
-        WebServerConfig config = WebServerConfig.defaults();
+        WebServerConfig config = loadConfig().web().toServerConfig();
         if (!config.enabled()) {
             LOGGER.info("Web server disabled in the config");
             return;
