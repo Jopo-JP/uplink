@@ -12,6 +12,8 @@ import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
 import io.github.jopojp.uplink.core.http.WebServerUnavailableException;
 import io.github.jopojp.uplink.core.http.WebServers;
+import io.github.jopojp.uplink.core.security.InstanceKey;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
@@ -33,6 +35,7 @@ public final class UplinkMod {
         @Override
         public void onStart(ServerKind kind) {
             LOGGER.info("{} starting on {} server", UplinkInfo.NAME, kind.name().toLowerCase(java.util.Locale.ROOT));
+            loadInstanceKey();
             startWebServer();
         }
 
@@ -44,6 +47,7 @@ public final class UplinkMod {
     });
 
     private static volatile Path configDir;
+    private static volatile InstanceKey instanceKey;
     private static volatile WebServer webServer;
     private static volatile String webServerUrl;
 
@@ -79,6 +83,31 @@ public final class UplinkMod {
             LOGGER.info("Wrote config {}", file);
         }
         return result.config();
+    }
+
+    /** The instance key, if it could be loaded. Logins and API tokens need it. */
+    public static Optional<InstanceKey> instanceKey() {
+        return Optional.ofNullable(instanceKey);
+    }
+
+    private static void loadInstanceKey() {
+        Path file = configDir.resolve("uplink").resolve("instance.key");
+        try {
+            InstanceKey.LoadResult result = InstanceKey.loadOrCreate(file);
+            instanceKey = result.key();
+            switch (result.status()) {
+                case CREATED -> LOGGER.info("Created instance key {} ({})", file, instanceKey.fingerprint());
+                case LOADED -> LOGGER.debug("Loaded instance key ({})", instanceKey.fingerprint());
+                case REPLACED_CORRUPT -> LOGGER.warn(
+                        "Instance key {} was not valid; moved it aside and created a new one ({}). "
+                                + "Existing logins and API tokens are no longer valid.",
+                        file,
+                        instanceKey.fingerprint());
+            }
+        } catch (IOException | RuntimeException e) {
+            instanceKey = null;
+            LOGGER.error("Cannot load or create instance key {}, logins are disabled: {}", file, e.toString());
+        }
     }
 
     private static void startWebServer() {
