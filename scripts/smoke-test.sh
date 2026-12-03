@@ -7,7 +7,8 @@
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
 # Starts a server with the jar and checks: /uplink and /uplink status (incl. TPS) via RCON;
-# inside the container GET /api/v1/health and that /api/v1/server/tick needs a login; admin
+# inside the container GET /api/v1/health, that /api/v1/server/tick needs a login and that an
+# unknown Host header is rejected; admin
 # grant/revoke and world/uplink/admins.json; the default config/uplink.json; the instance key
 # (mode 600, never logged). Then stops the server and checks the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
@@ -98,6 +99,13 @@ cat <&3' | tr -d '\r')
 echo "health -> $(head -n1 <<<"$health") $(tail -n1 <<<"$health")"
 [[ "$(head -n1 <<<"$health")" == "HTTP/1.1 200 OK" ]] || fail "health status: $(head -n1 <<<"$health")"
 [[ "$(tail -n1 <<<"$health")" == '{"status":"ok"}' ]] || fail "health body: $(tail -n1 <<<"$health")"
+
+rebinding=$(docker exec "$name" bash -c 'exec 3<>/dev/tcp/127.0.0.1/25580
+printf "GET /api/v1/health HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n" >&3
+cat <&3' | tr -d '\r')
+rebinding=${rebinding%%$'\n'*}
+echo "unknown Host -> $rebinding"
+[[ "$rebinding" == "HTTP/1.1 400 Bad Request" ]] || fail "unknown Host header was not rejected: $rebinding"
 
 granted=$(rcon uplink admin grant smoketester)
 [[ "$granted" == *"Granted the Uplink admin role to smoketester"* ]] || fail "admin grant returned: $granted"
