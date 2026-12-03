@@ -6,7 +6,7 @@
 
 ## 0. Status & next steps
 
-**Current state (2026-12-02):** repository [`Jopo-JP/uplink`](https://github.com/Jopo-JP/uplink)
+**Current state (2026-12-03):** repository [`Jopo-JP/uplink`](https://github.com/Jopo-JP/uplink)
 is public. Initial commits are on `main`; ruleset "Protect main" requires a PR, rebase merge,
 linear history and the `ci-ok` check. Labels, milestones M0–M6 and 36 issues exist. Roadmap ideas live in the GitHub Project
 [Uplink Roadmap](https://github.com/users/Jopo-JP/projects/3) (field `Category`). Private
@@ -15,17 +15,24 @@ vulnerability reporting is on; CI verified on PR #37.
 **M0 Foundation is complete.** Renovate (Mend, Community plan, interactive mode) is active;
 there is no onboarding PR because `renovate.json` already exists.
 
+**M1 Architecture PoC is in progress.** Done: build spike with Stonecutter 0.10 and per-loader
+scripts (#4, ADR 0002), Spotless for `common/` (#5), lifecycle on the logical server (#6),
+embedded JDK HTTP server with `GET /api/v1/health` and Redocly lint in CI (#7; verified on all
+four dev servers).
+
 Open next steps, in order:
 
-1. [ ] Start **M1** (architecture PoC) with the Stonecutter + Modstitch spike (#4).
+1. [ ] `/uplink` command with its own permission check (#8).
+2. [ ] Dedicated-server smoke tests per target in CI via `itzg/minecraft-server`, CodeQL
+   `java-kotlin` (#9).
+3. [ ] Run the singleplayer checklist (#10), then close M1.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
 Deferred to the milestone that introduces the code:
-- M1: wire the `mod` CI job (Gradle, `setup-gradle` incl. wrapper validation, matrix, smoke
-  tests), the `release-assets` job in `release-please.yml`, `gradle.properties` as
-  release-please `extra-files`, CodeQL `java-kotlin`, Spotless.
-- M2: wire `web` and `api` CI jobs (Biome, typecheck, Vitest, Redocly lint, contract tests),
+- M1: smoke tests in the `mod` CI job and CodeQL `java-kotlin` (#9). The `mod` job, the
+  `release-assets` job, release-please `extra-files` and Spotless are wired.
+- M2: wire the `web` CI job and API contract tests (Biome, typecheck, Vitest),
   CodeQL `javascript-typescript`.
 - M6: Pages deploy workflow for the Zudoku site.
 
