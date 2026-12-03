@@ -31,7 +31,6 @@ import org.slf4j.LoggerFactory;
  */
 public final class UplinkMod {
     public static final Logger LOGGER = LoggerFactory.getLogger(UplinkInfo.MOD_ID);
-    public static final String VERSION = /*$ mod_version*/"0.0.0";
     public static final String MINECRAFT = /*$ minecraft*/"1.20.1";
 
     private static final UplinkLifecycle LIFECYCLE = new UplinkLifecycle(new UplinkLifecycle.Listener() {
@@ -64,7 +63,7 @@ public final class UplinkMod {
      */
     public static void init(String loader, Path configDir) {
         UplinkMod.configDir = configDir;
-        LOGGER.info("{} {} loaded on Minecraft {} ({})", UplinkInfo.NAME, VERSION, MINECRAFT, loader);
+        LOGGER.info("{} {} loaded on Minecraft {} ({})", UplinkInfo.NAME, UplinkInfo.version(), MINECRAFT, loader);
     }
 
     public static void onServerStarting(MinecraftServer server) {

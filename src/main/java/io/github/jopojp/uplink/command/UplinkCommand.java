@@ -29,7 +29,7 @@ public final class UplinkCommand {
                 .executes(context -> {
                     context.getSource()
                             .sendSuccess(
-                                    () -> Component.literal(UplinkInfo.NAME + " " + UplinkMod.VERSION + " (Minecraft "
+                                    () -> Component.literal(UplinkInfo.NAME + " " + UplinkInfo.version() + " (Minecraft "
                                             + UplinkMod.MINECRAFT + ")"),
                                     false);
                     return 1;

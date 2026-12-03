@@ -9,4 +9,9 @@ class UplinkInfoTest {
     void modIdMatchesMetadata() {
         assertEquals("uplink", UplinkInfo.MOD_ID);
     }
+
+    @Test
+    void versionComesFromTheBuildResource() {
+        assertEquals("1.2.3-test", UplinkInfo.version());
+    }
 }
