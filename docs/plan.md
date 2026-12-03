@@ -42,17 +42,19 @@ hashes and key fingerprint check, 30 d absolute / 7 d idle, new ID on role chang
 and `/session`, `/uplink link`, one use per code, player lockout and IP/global limits (#15).
 SSE: `GET /api/v1/events` with `server.tick` every second, one writer per stream, re-authorization
 before every event and once per second without session side effects, bounded queues, 10 s write
-timeout, 64/4 stream limits ([api/sse.md](../api/sse.md), #17).
+timeout, 64/4 stream limits ([api/sse.md](../api/sse.md), #17). Web UI scaffold in `web/` (React,
+Vite, TypeScript, Tailwind, shadcn/ui defaults, i18next, client generated from the spec): login
+by code and live TPS via SSE; `web` CI job and CodeQL `javascript-typescript` (part of #18). The
+visual identity is deliberately deferred to M3.
 
 Open next steps, in order:
 
-1. [ ] Minimal web page with login and live TPS (#18), then close M2.
+1. [ ] Bundle the web UI into the mod jar and serve it (precompressed assets, cache headers, CSP)
+   to finish #18, then run the singleplayer checklist (row 10: login) and close M2.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
 Deferred to the milestone that introduces the code:
-- M2: wire the `web` CI job (Biome, typecheck, Vitest),
-  CodeQL `javascript-typescript`.
 - M6: Pages deploy workflow for the Zudoku site.
 
 ## 1. Goal & scope
