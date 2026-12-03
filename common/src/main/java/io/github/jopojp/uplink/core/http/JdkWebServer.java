@@ -104,10 +104,13 @@ final class JdkWebServer implements WebServer {
 
     private static void write(HttpExchange exchange, Response response) throws IOException {
         var responseHeaders = exchange.getResponseHeaders();
-        responseHeaders.set("Content-Type", response.contentType() + "; charset=utf-8");
+        if (response.contentType() != null) {
+            responseHeaders.set("Content-Type", response.contentType() + "; charset=utf-8");
+        }
         responseHeaders.set("X-Content-Type-Options", "nosniff");
         responseHeaders.set("Cache-Control", "no-store");
         response.headers().forEach(responseHeaders::set);
+        response.cookies().forEach(cookie -> responseHeaders.add("Set-Cookie", cookie));
         byte[] body = response.body();
         boolean head = exchange.getRequestMethod().equalsIgnoreCase("HEAD");
         exchange.sendResponseHeaders(response.status(), head || body.length == 0 ? -1 : body.length);
