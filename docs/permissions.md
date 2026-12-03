@@ -6,7 +6,7 @@ Uplink has three roles. Every API endpoint declares which one it needs (`x-uplin
 | Role | Who | Can |
 | --- | --- | --- |
 | Anonymous | Not logged in | Health check and the login page |
-| Player | Logged in with `/uplink link` (milestone M2) | Server status and their own data |
+| Player | Logged in with `/uplink link` (see below) | Server status and their own data |
 | Admin | Player with **operator level 4 and** an Uplink admin grant | Everything, incl. server settings |
 
 ## Admin role
@@ -33,6 +33,26 @@ grant takes effect on the next request.
 
 Grants are world data: `<world>/uplink/admins.json`. They travel with a copied world, which is
 harmless on a dedicated server because operator level 4 on the target server is still required.
+
+## Logging in
+
+1. Open the Uplink page in the browser. It shows a six-character code, valid for 60 seconds.
+   Clicking it copies the command.
+2. In game, type `/uplink link <code>` (e.g. `/uplink link K7Q2MX`). Upper or lower case and
+   spaces do not matter.
+3. The browser is now logged in as that player.
+
+Only use codes from your own browser: typing someone else's code logs **their** browser in as
+you. `/uplink sessions` shows every browser that is logged in with your account.
+
+Limits against guessing and abuse:
+
+- A code works once and only within 60 seconds.
+- Five wrong codes lock a player out of `/uplink link` for five minutes.
+- At most 10 codes per IP address in five minutes, at most 200 open codes and 60 link attempts
+  per minute on the whole server.
+
+Open logins end when the server stops; the browser simply shows a new code.
 
 ## Browser sessions
 

@@ -1,6 +1,6 @@
 # Singleplayer checklist
 
-Version: 3 (2026-12-03). Record results in the PR or issue.
+Version: 4 (2026-12-03). Record results in the PR or issue.
 
 **When to run it**
 
@@ -24,3 +24,4 @@ Automating the integrated-server rows is tracked in #49.
 | 7 | Re-opening another world works, data is per world | | | | |
 | 8 | "Open to LAN" does not change the bind address unless configured | | | | |
 | 9 | LAN guest without OP sees `/uplink` but not `/uplink status` (no tab completion, "Unknown or incomplete command") | | | | |
+| 10 | Login: `POST /api/v1/login/challenges` code, `/uplink link <code>` as the host, then `GET /api/v1/session` shows the host with role `player` (or `admin` after `/uplink admin grant` for themselves) | | | | |
