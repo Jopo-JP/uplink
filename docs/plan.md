@@ -54,9 +54,13 @@ Open next steps, in order:
 
 1. [ ] **M3** (dashboard). Done: paused singleplayer time no longer counts as lost TPS (#65); all
    MVP metrics via API, events and `/uplink status`: server overview, admin-only mod list,
-   players with ping, chunks/entities/tick time per dimension, JVM memory and CPU (#19). Next:
-   mockups with real data and the visual identity (#20, impeccable on top of shadcn/ui), pages
-   (#21), personal settings (#22), API tokens (#23), Playwright E2E (#25); spark source (#55).
+   players with ping, chunks/entities/tick time per dimension, JVM memory and CPU (#19). Base design (part of #21): app shell with health verdict, navigation
+   (overview, players, dimensions, server; bottom tab bar on phones), health model with one state
+   and reason per area, one shared event stream, status colours as theme tokens. The visual
+   direction is deliberately open: the maintainer wants to compare full directions (Andon board,
+   "Tiefenschnitt", canon) as theme variants in separate branches with real data (#20); see
+   `web/.impeccable/surfaces/src-app-tsx.md`. Then personal settings (#22), API tokens (#23),
+   Playwright E2E (#25); spark source (#55).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
