@@ -52,10 +52,11 @@ client-side routes, strict self-only CSP (#18).
 
 Open next steps, in order:
 
-1. [ ] Release 0.2.0 (release PR, after the maintainer agrees).
-2. [ ] Start **M3** (dashboard): all MVP metrics, mockups with real data, the visual identity
-   (impeccable, on top of shadcn/ui), personal settings, API tokens, Playwright E2E. Known
-   follow-ups: paused singleplayer TPS (#65), spark source (#55).
+1. [ ] **M3** (dashboard). Done: paused singleplayer time no longer counts as lost TPS (#65); all
+   MVP metrics via API, events and `/uplink status`: server overview, admin-only mod list,
+   players with ping, chunks/entities/tick time per dimension, JVM memory and CPU (#19). Next:
+   mockups with real data and the visual identity (#20, impeccable on top of shadcn/ui), pages
+   (#21), personal settings (#22), API tokens (#23), Playwright E2E (#25); spark source (#55).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
