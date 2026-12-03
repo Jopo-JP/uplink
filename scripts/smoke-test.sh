@@ -7,11 +7,11 @@
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
 # Starts a server with the jar and checks: /uplink and /uplink status (incl. TPS) via RCON;
-# inside the container GET /api/v1/health, that /api/v1/server/tick and /api/v1/events need a
-# login, that an unknown Host header is rejected and that a login challenge can be created and
-# polled; admin grant/revoke and world/uplink/admins.json; the session store's key fingerprint and
-# /uplink sessions revoke; the default config/uplink.json; the instance key (mode 600, never
-# logged). Then stops the server and checks the shutdown log.
+# inside the container the web UI (index.html with CSP), GET /api/v1/health, that
+# /api/v1/server/tick and /api/v1/events need a login, that an unknown Host header is rejected and
+# that a login challenge can be created and polled; admin grant/revoke and world/uplink/admins.json;
+# the session store's key fingerprint and /uplink sessions revoke; the default config/uplink.json;
+# the instance key (mode 600, never logged). Then stops the server and checks the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -113,6 +113,12 @@ health=$(http GET /api/v1/health "Host: localhost")
 echo "health -> $(status_line "$health") ${health##*$'\n'}"
 [[ "$(status_line "$health")" == "HTTP/1.1 200 OK" ]] || fail "health status: $(status_line "$health")"
 [[ "${health##*$'\n'}" == '{"status":"ok"}' ]] || fail "health body: ${health##*$'\n'}"
+
+ui=$(http GET / "Host: localhost:25580")
+[[ "$(status_line "$ui")" == "HTTP/1.1 200 OK" ]] || fail "web UI: $(status_line "$ui")"
+grep -q '<div id="root">' <<<"$ui" || fail "web UI did not serve index.html"
+grep -qi "^Content-Security-Policy: default-src 'self'" <<<"$ui" || fail "web UI has no Content-Security-Policy"
+echo "web UI -> index.html with CSP"
 
 rebinding=$(status_line "$(http GET /api/v1/health "Host: evil.example")")
 echo "unknown Host -> $rebinding"
