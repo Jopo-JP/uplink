@@ -27,9 +27,16 @@ public final class Router {
     private final Authenticator authenticator;
     private final Authorizer authorizer;
     private final RequestGuard guard;
+    private final WebUi webUi;
     private final Map<String, Map<String, Route>> routes = new LinkedHashMap<>();
 
     public Router(Authenticator authenticator, Authorizer authorizer, RequestGuard guard) {
+        this(authenticator, authorizer, guard, WebUi.none());
+    }
+
+    /** @param webUi served for paths outside {@code /api/} that no route matches */
+    public Router(Authenticator authenticator, Authorizer authorizer, RequestGuard guard, WebUi webUi) {
+        this.webUi = Objects.requireNonNull(webUi, "webUi");
         this.authenticator = Objects.requireNonNull(authenticator, "authenticator");
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
         this.guard = Objects.requireNonNull(guard, "guard");
@@ -74,7 +81,8 @@ public final class Router {
             byMethod = byMethod == null ? null : Map.copyOf(byMethod);
         }
         if (byMethod == null) {
-            return Response.problem(404, "Not Found");
+            // The web UI is public: the login page must load before anyone is authenticated.
+            return webUi.handle(request).orElseGet(() -> Response.problem(404, "Not Found"));
         }
         Route route = byMethod.get(request.method());
         if (route == null) {
