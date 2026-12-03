@@ -4,9 +4,18 @@ import com.mojang.authlib.GameProfile;
 import io.github.jopojp.uplink.UplinkMod;
 import io.github.jopojp.uplink.core.auth.AdminGrants;
 import io.github.jopojp.uplink.core.auth.OperatorLevels;
+import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
+import io.github.jopojp.uplink.core.auth.SessionStore;
+import io.github.jopojp.uplink.core.auth.Sessions;
+import io.github.jopojp.uplink.core.security.CredentialKeyCheck;
+import io.github.jopojp.uplink.core.security.InstanceKey;
+import io.github.jopojp.uplink.core.security.KeyPurpose;
+import io.github.jopojp.uplink.core.security.SecretHasher;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -15,40 +24,68 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
 /**
- * Admin grants and operator levels of the running server. Owned by the server lifecycle: created
- * on start, closed on stop.
+ * Access data of the running world: admin grants, operator levels and browser sessions. Owned by
+ * the server lifecycle: created on start, closed on stop.
  */
-public final class AdminAccess {
+public final class WorldAccess {
     /** Operator levels are refreshed once per second, so losing OP 4 takes effect within 1 s. */
     private static final int REFRESH_TICKS = 20;
 
     private final ExecutorService writer;
     private final AdminGrants grants;
     private final OperatorLevels operators = new OperatorLevels();
+    private final RoleAuthorizer authorizer;
+    private final Optional<Sessions> sessions;
     private int ticksUntilRefresh;
 
-    private AdminAccess(ExecutorService writer, AdminGrants grants) {
+    private WorldAccess(ExecutorService writer, AdminGrants grants, Optional<Sessions> sessions) {
         this.writer = writer;
         this.grants = grants;
+        this.authorizer = new RoleAuthorizer(operators, grants);
+        this.sessions = sessions;
     }
 
-    /** Loads {@code <world>/uplink/admins.json}; called on the server thread while starting. */
-    public static AdminAccess open(MinecraftServer server) {
+    /**
+     * Loads {@code <world>/uplink/admins.json} and {@code sessions.json}; called on the server thread
+     * while starting. Without an instance key there are no sessions (logins are disabled).
+     */
+    public static WorldAccess open(MinecraftServer server, Optional<InstanceKey> instanceKey) {
         ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "Uplink writer");
             thread.setDaemon(true);
             return thread;
         });
-        Path file = server.getWorldPath(LevelResource.ROOT)
+        Path dir = server.getWorldPath(LevelResource.ROOT)
                 .resolve("uplink")
-                .resolve("admins.json")
                 .toAbsolutePath()
                 .normalize();
-        AdminGrants grants = AdminGrants.load(file, writer);
+        AdminGrants grants = AdminGrants.load(dir.resolve("admins.json"), writer);
         grants.problems().forEach(problem -> UplinkMod.LOGGER.warn("Admin grants: {}", problem));
-        AdminAccess access = new AdminAccess(writer, grants);
+        Optional<Sessions> sessions = instanceKey.map(key -> openSessions(dir.resolve("sessions.json"), writer, key));
+        WorldAccess access = new WorldAccess(writer, grants, sessions);
         access.refresh(server);
         return access;
+    }
+
+    private static Sessions openSessions(Path file, ExecutorService writer, InstanceKey key) {
+        SessionStore store = SessionStore.load(file, writer);
+        store.problems().forEach(problem -> UplinkMod.LOGGER.warn("Sessions: {}", problem));
+        if (CredentialKeyCheck.reconcile(store, key) == CredentialKeyCheck.Outcome.CLEARED) {
+            UplinkMod.LOGGER.warn(
+                    "The instance key changed since this world was last used (copied world or new key); "
+                            + "deleted all browser sessions. Players have to log in again.");
+        }
+        return new Sessions(store, new SecretHasher(key, KeyPurpose.SESSION), Clock.systemUTC());
+    }
+
+    /** The central authorization check for this world. */
+    public RoleAuthorizer authorizer() {
+        return authorizer;
+    }
+
+    /** Browser sessions; empty when logins are disabled (no instance key). */
+    public Optional<Sessions> sessions() {
+        return sessions;
     }
 
     public AdminGrants grants() {
@@ -77,7 +114,7 @@ public final class AdminAccess {
         operators.update(levels);
     }
 
-    /** Finishes pending writes; called when the server stops. */
+    /** Finishes pending writes (grants and sessions); called when the server stops. */
     public void close() {
         writer.shutdown();
         try {

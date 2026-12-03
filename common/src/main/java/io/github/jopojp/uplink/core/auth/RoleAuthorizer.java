@@ -7,7 +7,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The central authorization check (default-deny):
+ * The central authorization check (default-deny), based on the principal the {@link
+ * Authenticator} attached to the request:
  *
  * <ul>
  *   <li>{@link Access#PUBLIC}: everyone.
@@ -19,12 +20,10 @@ import java.util.Optional;
 public final class RoleAuthorizer implements Authorizer {
     static final int ADMIN_OPERATOR_LEVEL = 4;
 
-    private final Authenticator authenticator;
     private final OperatorLevels operators;
     private final AdminGrants grants;
 
-    public RoleAuthorizer(Authenticator authenticator, OperatorLevels operators, AdminGrants grants) {
-        this.authenticator = Objects.requireNonNull(authenticator, "authenticator");
+    public RoleAuthorizer(OperatorLevels operators, AdminGrants grants) {
         this.operators = Objects.requireNonNull(operators, "operators");
         this.grants = Objects.requireNonNull(grants, "grants");
     }
@@ -34,7 +33,7 @@ public final class RoleAuthorizer implements Authorizer {
         if (access == Access.PUBLIC) {
             return true;
         }
-        Optional<Principal> principal = authenticator.authenticate(request);
+        Optional<Principal> principal = request.principal();
         if (principal.isEmpty()) {
             return false;
         }

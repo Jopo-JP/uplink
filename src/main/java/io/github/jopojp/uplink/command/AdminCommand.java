@@ -5,7 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.jopojp.uplink.UplinkMod;
-import io.github.jopojp.uplink.auth.AdminAccess;
+import io.github.jopojp.uplink.auth.WorldAccess;
 import io.github.jopojp.uplink.core.auth.AdminGrants;
 import io.github.jopojp.uplink.core.command.CommandAccess;
 import java.time.Instant;
@@ -41,7 +41,7 @@ final class AdminCommand {
     private static int grant(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         Collection<GameProfile> profiles = GameProfileArgument.getGameProfiles(context, "players");
         CommandSourceStack source = context.getSource();
-        Optional<AdminAccess> access = running(source);
+        Optional<WorldAccess> access = running(source);
         if (access.isEmpty()) {
             return 0;
         }
@@ -68,7 +68,7 @@ final class AdminCommand {
     private static int revoke(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         Collection<GameProfile> profiles = GameProfileArgument.getGameProfiles(context, "players");
         CommandSourceStack source = context.getSource();
-        Optional<AdminAccess> access = running(source);
+        Optional<WorldAccess> access = running(source);
         if (access.isEmpty()) {
             return 0;
         }
@@ -89,7 +89,7 @@ final class AdminCommand {
 
     private static int list(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
-        Optional<AdminAccess> access = running(source);
+        Optional<WorldAccess> access = running(source);
         if (access.isEmpty()) {
             return 0;
         }
@@ -108,8 +108,8 @@ final class AdminCommand {
         return grants.size();
     }
 
-    private static Optional<AdminAccess> running(CommandSourceStack source) {
-        Optional<AdminAccess> access = UplinkMod.adminAccess();
+    private static Optional<WorldAccess> running(CommandSourceStack source) {
+        Optional<WorldAccess> access = UplinkMod.worldAccess();
         if (access.isEmpty()) {
             source.sendFailure(Component.literal("Uplink is not running on this server"));
         }

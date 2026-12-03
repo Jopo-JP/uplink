@@ -71,7 +71,47 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/session:
+    get:
+      operationId: getSession
+      summary: Current session
+      description: Who is logged in with this browser and with which role.
+      tags: [session]
+      x-uplink-access: player
+      responses:
+        "200":
+          description: The logged-in player.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionInfo"
+              example:
+                player:
+                  id: 069a79f4-44e9-4726-a5be-fca90e38aaf5
+                  name: Notch
+                role: player
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: logout
+      summary: Log out
+      description: |
+        Ends this browser's session and deletes the session cookie. Needs the `Origin` and
+        `X-Uplink-CSRF: 1` headers like every change.
+      tags: [session]
+      x-uplink-access: player
+      responses:
+        "204":
+          description: Logged out.
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
 tags:
+  - name: session
+    description: Login state of this browser.
   - name: system
     description: Server and API status.
   - name: server
@@ -83,8 +123,10 @@ components:
       in: cookie
       name: uplink_session
       description: |
-        Session cookie set after logging in with a code from `/uplink link` (milestone M2).
-        `HttpOnly`, `SameSite=Strict`.
+        Session cookie set after logging in with a code from `/uplink link`. `HttpOnly`,
+        `SameSite=Strict`, `Path=/`, `Secure` behind HTTPS. Valid for 30 days after login and
+        expires after 7 days without use. When the player's role changes, the response carries
+        a new cookie and the old one stops working.
   schemas:
     Health:
       type: object
@@ -121,6 +163,27 @@ components:
           type: integer
           minimum: 0
           description: Ticks finished since the server started.
+      additionalProperties: false
+    SessionInfo:
+      type: object
+      required: [player, role]
+      properties:
+        player:
+          $ref: "#/components/schemas/Player"
+        role:
+          type: string
+          enum: [player, admin]
+          description: "`admin` needs operator level 4 and an admin grant."
+      additionalProperties: false
+    Player:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
       additionalProperties: false
     Problem:
       type: object
