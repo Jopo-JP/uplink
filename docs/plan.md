@@ -38,13 +38,12 @@ thread ([docs/permissions.md](permissions.md)), request guards: Host validation,
 `X-Uplink-CSRF`), CORS off, `web.publicUrl` and `web.trustedProxies` (#16). Sessions (part of
 #15): fixed pipeline guard -> authenticator -> authorizer, `<world>/uplink/sessions.json` with HMAC
 hashes and key fingerprint check, 30 d absolute / 7 d idle, new ID on role change,
-`GET`/`DELETE /api/v1/session`, `/uplink sessions`.
+`GET`/`DELETE /api/v1/session`, `/uplink sessions`. Login by code: `POST /api/v1/login/challenges`
+and `/session`, `/uplink link`, one use per code, player lockout and IP/global limits (#15).
 
 Open next steps, in order:
 
-1. [ ] Login by code (#15): challenge with a 6-char code and 60 s countdown, `/uplink link`,
-   one attempt per code, lockouts and rate limits.
-2. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
+1. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
