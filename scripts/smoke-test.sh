@@ -7,9 +7,9 @@
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
 # Starts a server with the jar and checks: /uplink and /uplink status (incl. TPS) via RCON;
-# inside the container GET /api/v1/health and that /api/v1/server/tick needs a login; the default
-# config/uplink.json; the instance key (mode 600, never logged). Then stops the server and checks
-# the shutdown log.
+# inside the container GET /api/v1/health and that /api/v1/server/tick needs a login; admin
+# grant/revoke and world/uplink/admins.json; the default config/uplink.json; the instance key
+# (mode 600, never logged). Then stops the server and checks the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -98,6 +98,15 @@ cat <&3' | tr -d '\r')
 echo "health -> $(head -n1 <<<"$health") $(tail -n1 <<<"$health")"
 [[ "$(head -n1 <<<"$health")" == "HTTP/1.1 200 OK" ]] || fail "health status: $(head -n1 <<<"$health")"
 [[ "$(tail -n1 <<<"$health")" == '{"status":"ok"}' ]] || fail "health body: $(tail -n1 <<<"$health")"
+
+granted=$(rcon uplink admin grant smoketester)
+[[ "$granted" == *"Granted the Uplink admin role to smoketester"* ]] || fail "admin grant returned: $granted"
+sleep 1 # grants are written by a background thread
+grep -q '"name": "smoketester"' <<<"$(docker exec "$name" cat /data/world/uplink/admins.json 2>/dev/null)" ||
+  fail "admin grant was not written to world/uplink/admins.json"
+revoked=$(rcon uplink admin revoke smoketester)
+[[ "$revoked" == *"Revoked the Uplink admin role from smoketester"* ]] || fail "admin revoke returned: $revoked"
+echo "admin grant/revoke -> ok"
 
 config=$(docker exec "$name" cat /data/config/uplink.json 2>/dev/null || true)
 grep -q '"schemaVersion": 1' <<<"$config" || fail "config/uplink.json was not written: $config"
