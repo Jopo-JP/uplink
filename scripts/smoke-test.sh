@@ -6,9 +6,10 @@
 #   jar     the built Uplink jar for that target
 #   image   Docker image (default: itzg/minecraft-server with the Java version of the target)
 #
-# Starts a server with the jar, checks /uplink and /uplink status via RCON, GET /api/v1/health
-# inside the container, the default config/uplink.json and the instance key (mode 600, never
-# logged), then stops the server and checks the shutdown log.
+# Starts a server with the jar and checks: /uplink and /uplink status (incl. TPS) via RCON;
+# inside the container GET /api/v1/health and that /api/v1/server/tick needs a login; the default
+# config/uplink.json; the instance key (mode 600, never logged). Then stops the server and checks
+# the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -77,6 +78,16 @@ echo "/uplink -> $info"
 status=$(rcon uplink status)
 echo "/uplink status -> $status"
 [[ "$status" == *"Web server: listening on http://127.0.0.1:25580"* ]] || fail "/uplink status returned: $status"
+# Right after start the server is still warming up, so only the format is checked.
+[[ "$status" =~ TPS\ [0-9]+\.[0-9]\ \(1m\ [0-9]+\.[0-9]\),\ MSPT ]] || fail "/uplink status shows no TPS: $status"
+
+tick=$(docker exec "$name" bash -c 'exec 3<>/dev/tcp/127.0.0.1/25580
+printf "GET /api/v1/server/tick HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3
+cat <&3' | tr -d '\r')
+# Only the status line; no `head` in the pipe, it would end the pipe early under pipefail.
+tick=${tick%%$'\n'*}
+echo "tick (anonymous) -> $tick"
+[[ "$tick" == "HTTP/1.1 401 Unauthorized" ]] || fail "/api/v1/server/tick without login: $tick"
 
 health=$(docker exec "$name" bash -c 'exec 3<>/dev/tcp/127.0.0.1/25580
 printf "GET /api/v1/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3
