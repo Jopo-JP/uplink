@@ -68,7 +68,26 @@ request and the old one stops working.
 /uplink sessions revoke <player>    (admins) log out all browsers of a player
 ```
 
-Sessions are stored per world in `<world>/uplink/sessions.json`, only as HMAC hashes made with
+Sessions are stored per world in `<world>/uplink/credentials.json`, only as HMAC hashes made with
 the instance key. If the key changed (copied world, deleted `instance.key`), Uplink deletes all
 sessions on start; see [configuration.md](configuration.md#instance-key).
+
+## API tokens
+
+For scripts and monitoring, admins create API tokens in game:
+
+```text
+/uplink token create <name> [scopes]   create a token (default scope: server:read)
+/uplink token list                     list tokens (id, name, scopes, last use)
+/uplink token revoke <id>              revoke a token
+```
+
+- The token (`uplink_<id>_<secret>`) is shown **once**, only to the player who created it; click
+  it to copy. The server console cannot create tokens because its output goes to the server log.
+- Send it as `Authorization: Bearer <token>`. Tokens in URLs or cookies are ignored.
+- Scope `server:read` reaches the server overview, tick, players, dimensions, JVM and the event
+  stream. A token never counts as a player: it cannot reach session, admin or player-only
+  endpoints such as the mod list.
+- Only an HMAC of each token is stored in `<world>/uplink/credentials.json`, next to the sessions.
+  A changed instance key deletes all tokens, like all sessions.
 
