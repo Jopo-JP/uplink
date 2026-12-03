@@ -21,7 +21,7 @@ docs/            plan, ADRs, checklists (later: Zudoku site)
 common/          pure Java (no Minecraft classes), compiled with --release 17
 src/             Minecraft/loader glue, versioned via Stonecutter comments
 versions/        generated Stonecutter target projects (build output only)
-web/             React + Vite + TS dashboard (from M2/M3)
+web/             React + Vite + TS dashboard, shadcn/ui, i18next (product context: web/PRODUCT.md)
 api/             OpenAPI spec (spec-first)
 ```
 
@@ -71,6 +71,9 @@ pnpm exec commitlint --from origin/main   # check commit messages
 ./gradlew :1.20.1-forge:runServer    # dev server for one target (run/<target>/)
 ./gradlew "Set active project to 1.21.1-fabric"   # switch Stonecutter target in the IDE
 ./gradlew "Reset active project"     # back to the VCS version (1.20.1-forge) before committing
+pnpm --filter @uplink/web dev       # web UI on :5173, proxies /api to a dev server on :25580
+pnpm --filter @uplink/web api       # regenerate web/src/api/schema.d.ts after changing the spec
+pnpm --filter @uplink/web lint      # Biome; also: typecheck, test, build
 scripts/smoke-test.sh 1.20.1-forge versions/1.20.1-forge/build/libs/uplink-<v>+mc1.20.1-forge.jar
                                      # dedicated server in Docker: /uplink, health, clean stop
 ```
