@@ -1,0 +1,50 @@
+package io.github.jopojp.uplink.core.config;
+
+import io.github.jopojp.uplink.core.http.WebServerConfig;
+import java.util.Objects;
+
+/**
+ * Server settings from {@code config/uplink.json}. Holds no secrets. Every setting is described in
+ * {@link Settings}.
+ */
+public record UplinkConfig(Web web) {
+    /** Schema version written by this build. Raise it together with a migration in {@link ConfigMigrations}. */
+    public static final int SCHEMA_VERSION = 1;
+
+    public UplinkConfig {
+        Objects.requireNonNull(web, "web");
+    }
+
+    public static UplinkConfig defaults() {
+        return new UplinkConfig(Web.defaults());
+    }
+
+    /**
+     * Embedded web server.
+     *
+     * @param port 1-65535
+     */
+    public record Web(boolean enabled, String bind, int port) {
+        public Web {
+            Objects.requireNonNull(bind, "bind");
+            if (bind.isBlank()) {
+                throw new IllegalArgumentException("bind must not be blank");
+            }
+            if (port < 1 || port > 65535) {
+                throw new IllegalArgumentException("port must be 1-65535: " + port);
+            }
+        }
+
+        public static Web defaults() {
+            WebServerConfig server = WebServerConfig.defaults();
+            return new Web(server.enabled(), server.bind(), server.port());
+        }
+
+        /** Server settings with these values and the built-in limits. */
+        public WebServerConfig toServerConfig() {
+            WebServerConfig limits = WebServerConfig.defaults();
+            return new WebServerConfig(
+                    enabled, bind, port, limits.threads(), limits.queueSize(), limits.maxRequestBytes());
+        }
+    }
+}

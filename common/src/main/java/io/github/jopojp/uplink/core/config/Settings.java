@@ -1,0 +1,26 @@
+package io.github.jopojp.uplink.core.config;
+
+import java.util.List;
+
+/** Catalog of all settings in {@code config/uplink.json}, used for docs and the settings UI. */
+public final class Settings {
+    /** When a changed value takes effect. */
+    public enum Apply {
+        /** Applied while the server runs. */
+        LIVE,
+        /** Applied on the next server (or world) start. */
+        RESTART
+    }
+
+    public record Setting(String path, Apply apply, String description) {}
+
+    public static final List<Setting> ALL = List.of(
+            new Setting("web.enabled", Apply.RESTART, "Start the embedded web server."),
+            new Setting(
+                    "web.bind",
+                    Apply.RESTART,
+                    "Address to listen on. 127.0.0.1 keeps it local; use a reverse proxy for public access."),
+            new Setting("web.port", Apply.RESTART, "TCP port of the web server (1-65535)."));
+
+    private Settings() {}
+}

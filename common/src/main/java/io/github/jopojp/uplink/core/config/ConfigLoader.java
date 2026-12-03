@@ -1,0 +1,223 @@
+package io.github.jopojp.uplink.core.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Reads {@code config/uplink.json}.
+ *
+ * <ul>
+ *   <li>Missing file: defaults are used and written.
+ *   <li>Unreadable or invalid JSON, or a newer schema version: defaults are used and the file is
+ *       left untouched.
+ *   <li>Invalid single values: that setting falls back to its default, the file is left untouched.
+ *   <li>Older schema version: migrated, the original is kept as {@code uplink.json.v<N>.bak}.
+ * </ul>
+ *
+ * Problems are returned, not thrown, so the server always starts.
+ */
+public final class ConfigLoader {
+    private static final Gson GSON =
+            new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final Set<String> TOP_LEVEL = Set.of("schemaVersion", "web");
+    private static final Set<String> WEB = Set.of("enabled", "bind", "port");
+
+    private final ConfigMigrations migrations;
+
+    public ConfigLoader(ConfigMigrations migrations) {
+        this.migrations = Objects.requireNonNull(migrations, "migrations");
+    }
+
+    public static ConfigLoader standard() {
+        ConfigMigrations migrations = ConfigMigrations.standard();
+        if (migrations.currentVersion() != UplinkConfig.SCHEMA_VERSION) {
+            throw new IllegalStateException("UplinkConfig.SCHEMA_VERSION does not match the migrations");
+        }
+        return new ConfigLoader(migrations);
+    }
+
+    /**
+     * @param config the settings to use
+     * @param problems human-readable messages for the log, empty if the file was fine
+     * @param written whether the file was created or rewritten
+     */
+    public record Result(UplinkConfig config, List<String> problems, boolean written) {
+        public Result {
+            problems = List.copyOf(problems);
+        }
+    }
+
+    public Result load(Path file) {
+        List<String> problems = new ArrayList<>();
+        if (!Files.exists(file)) {
+            UplinkConfig config = UplinkConfig.defaults();
+            boolean written = write(file, toJson(config, migrations.currentVersion()), problems);
+            return new Result(config, problems, written);
+        }
+
+        JsonObject json;
+        try {
+            JsonElement parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject()) {
+                throw new JsonParseException("top level is not a JSON object");
+            }
+            json = parsed.getAsJsonObject();
+        } catch (IOException | JsonParseException e) {
+            problems.add("Cannot read " + file + ", using defaults: " + e.getMessage());
+            return new Result(UplinkConfig.defaults(), problems, false);
+        }
+
+        int version = migrations.currentVersion();
+        JsonElement versionElement = json.get("schemaVersion");
+        if (versionElement == null) {
+            problems.add("Missing 'schemaVersion', assuming " + version);
+        } else if (isInt(versionElement) && versionElement.getAsInt() >= 1) {
+            version = versionElement.getAsInt();
+        } else {
+            problems.add("Invalid 'schemaVersion' " + versionElement + ", assuming " + version);
+        }
+
+        if (version > migrations.currentVersion()) {
+            problems.add("Config schema version " + version + " is newer than this Uplink build supports ("
+                    + migrations.currentVersion() + "), using defaults and leaving the file unchanged");
+            return new Result(UplinkConfig.defaults(), problems, false);
+        }
+
+        boolean written = false;
+        if (version < migrations.currentVersion()) {
+            JsonObject migrated = migrations.migrate(json, version);
+            Path backup = file.resolveSibling(file.getFileName() + ".v" + version + ".bak");
+            try {
+                Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+                written = write(file, migrated, problems);
+            } catch (IOException e) {
+                problems.add("Cannot back up " + file + " before migrating: " + e.getMessage());
+            }
+            json = migrated;
+        }
+
+        return new Result(parse(json, problems), problems, written);
+    }
+
+    private static UplinkConfig parse(JsonObject json, List<String> problems) {
+        unknown("", json, TOP_LEVEL, problems);
+        UplinkConfig.Web defaults = UplinkConfig.Web.defaults();
+        JsonObject web = section(json, "web", problems);
+        unknown("web.", web, WEB, problems);
+
+        boolean enabled = defaults.enabled();
+        JsonElement value = web.get("enabled");
+        if (value != null) {
+            if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
+                enabled = value.getAsBoolean();
+            } else {
+                problems.add(invalid("web.enabled", value, "true or false"));
+            }
+        }
+
+        String bind = defaults.bind();
+        value = web.get("bind");
+        if (value != null) {
+            if (value.isJsonPrimitive()
+                    && value.getAsJsonPrimitive().isString()
+                    && !value.getAsString().isBlank()) {
+                bind = value.getAsString().strip();
+            } else {
+                problems.add(invalid("web.bind", value, "an IP address or host name"));
+            }
+        }
+
+        int port = defaults.port();
+        value = web.get("port");
+        if (value != null) {
+            if (isInt(value) && value.getAsInt() >= 1 && value.getAsInt() <= 65535) {
+                port = value.getAsInt();
+            } else {
+                problems.add(invalid("web.port", value, "a number from 1 to 65535"));
+            }
+        }
+
+        return new UplinkConfig(new UplinkConfig.Web(enabled, bind, port));
+    }
+
+    /** The JSON written for {@code config}, in a stable order. */
+    static JsonObject toJson(UplinkConfig config, int schemaVersion) {
+        JsonObject json = new JsonObject();
+        json.addProperty("schemaVersion", schemaVersion);
+        JsonObject web = new JsonObject();
+        web.addProperty("enabled", config.web().enabled());
+        web.addProperty("bind", config.web().bind());
+        web.addProperty("port", config.web().port());
+        json.add("web", web);
+        return json;
+    }
+
+    private static JsonObject section(JsonObject json, String name, List<String> problems) {
+        JsonElement element = json.get(name);
+        if (element == null) {
+            return new JsonObject();
+        }
+        if (!element.isJsonObject()) {
+            problems.add(invalid(name, element, "an object"));
+            return new JsonObject();
+        }
+        return element.getAsJsonObject();
+    }
+
+    private static void unknown(String prefix, JsonObject json, Set<String> known, List<String> problems) {
+        json.keySet().stream()
+                .filter(key -> !known.contains(key))
+                .sorted()
+                .forEach(key -> problems.add("Unknown setting '" + prefix + key + "'"));
+    }
+
+    private static boolean isInt(JsonElement element) {
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            return false;
+        }
+        JsonPrimitive primitive = element.getAsJsonPrimitive();
+        double number = primitive.getAsDouble();
+        return number == Math.rint(number) && number >= Integer.MIN_VALUE && number <= Integer.MAX_VALUE;
+    }
+
+    private static String invalid(String path, JsonElement value, String expected) {
+        return "Invalid value " + value + " for '" + path + "', expected " + expected + "; using the default";
+    }
+
+    private static boolean write(Path file, JsonObject json, List<String> problems) {
+        try {
+            Path parent = file.toAbsolutePath().getParent();
+            Files.createDirectories(parent);
+            Path temp = Files.createTempFile(parent, file.getFileName().toString(), ".tmp");
+            try {
+                Files.writeString(temp, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);
+                try {
+                    Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(temp);
+            }
+            return true;
+        } catch (IOException e) {
+            problems.add("Cannot write " + file + ": " + e.getMessage());
+            return false;
+        }
+    }
+}
