@@ -12,6 +12,8 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLPaths;
 
@@ -22,6 +24,15 @@ public final class UplinkForge {
         MinecraftForge.EVENT_BUS.addListener((ServerStartingEvent event) -> UplinkMod.onServerStarting(event.getServer()));
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> UplinkMod.onServerStopped(event.getServer()));
         MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> UplinkCommand.register(event.getDispatcher()));
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.LevelTickEvent event) -> {
+            if (event.side == LogicalSide.SERVER && event.level instanceof ServerLevel level) {
+                if (event.phase == TickEvent.Phase.START) {
+                    UplinkMod.onLevelTickStart(level);
+                } else {
+                    UplinkMod.onLevelTickEnd(level);
+                }
+            }
+        });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
             if (event.phase == TickEvent.Phase.START) {
                 UplinkMod.onServerTickStart();

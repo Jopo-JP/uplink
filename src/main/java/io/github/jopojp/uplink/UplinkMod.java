@@ -22,6 +22,7 @@ import io.github.jopojp.uplink.core.http.WebUi;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.server.ServerFacts;
+import io.github.jopojp.uplink.core.server.WorldSnapshot;
 import io.github.jopojp.uplink.core.security.InstanceKey;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -29,7 +30,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import io.github.jopojp.uplink.server.WorldSampler;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,6 +51,7 @@ public final class UplinkMod {
         public void onStart(ServerKind kind) {
             LOGGER.info("{} starting on {} server", UplinkInfo.NAME, kind.name().toLowerCase(java.util.Locale.ROOT));
             tickStats = new TickStats();
+            worldSampler = new WorldSampler();
             facts = collectFacts(kind);
             loadInstanceKey();
             worldAccess = WorldAccess.open(server, Optional.ofNullable(instanceKey));
@@ -75,6 +79,7 @@ public final class UplinkMod {
     private static volatile InstanceKey instanceKey;
     /** Replaced on every server start, so a new singleplayer world starts with fresh numbers. */
     private static volatile TickStats tickStats = new TickStats();
+    private static volatile WorldSampler worldSampler = new WorldSampler();
     private static volatile WebServer webServer;
     private static volatile EventHub events;
     private static volatile String webServerUrl;
@@ -134,6 +139,21 @@ public final class UplinkMod {
         return tickStats.snapshot();
     }
 
+    /** Latest players and dimensions, sampled once per second. */
+    public static WorldSnapshot world() {
+        return worldSampler.state().get();
+    }
+
+    /** Called on the server thread before a dimension ticks. */
+    public static void onLevelTickStart(ServerLevel level) {
+        worldSampler.levelTickStarted(level);
+    }
+
+    /** Called on the server thread after a dimension ticked. */
+    public static void onLevelTickEnd(ServerLevel level) {
+        worldSampler.levelTickEnded(level);
+    }
+
     /** Called on the server thread at the start of every server tick. */
     public static void onServerTickStart() {
         tickStats.tickStarted();
@@ -142,6 +162,10 @@ public final class UplinkMod {
     /** Called on the server thread at the end of every server tick. */
     public static void onServerTickEnd() {
         tickStats.tickEnded();
+        MinecraftServer running = server;
+        if (running != null) {
+            worldSampler.serverTickEnded(running);
+        }
         WorldAccess access = worldAccess;
         MinecraftServer current = server;
         if (access != null && current != null) {
@@ -206,7 +230,7 @@ public final class UplinkMod {
             LOGGER.warn("This Uplink jar was built without the web UI; only the API is available");
         }
         EventHub hub = new EventHub();
-        LiveEvents.start(hub, tickStats);
+        LiveEvents.start(hub, tickStats, worldSampler.state());
         Router router = ApiRoutes.create(
                 authenticator,
                 authorizer,
@@ -214,6 +238,7 @@ public final class UplinkMod {
                 new ApiServices(
                         facts,
                         tickStats,
+                        worldSampler.state(),
                         worldAccess.sessions(),
                         worldAccess.login(),
                         authorizer::isAdmin,

@@ -50,7 +50,7 @@ class SessionFlowTest {
     @BeforeEach
     void start() throws Exception {
         events = new EventHub();
-        LiveEvents.start(events, ticks);
+        LiveEvents.start(events, ticks, TestFacts.world());
         grants = AdminGrants.load(dir.resolve("admins.json"), Runnable::run);
         SessionStore store = SessionStore.load(dir.resolve("sessions.json"), Runnable::run);
         sessions = new Sessions(store, new SecretHasher(InstanceKey.generate(), KeyPurpose.SESSION), Clock.systemUTC());
@@ -62,6 +62,7 @@ class SessionFlowTest {
                 new ApiServices(
                         TestFacts.FACTS,
                         ticks,
+                        TestFacts.world(),
                         Optional.of(sessions),
                         Optional.of(login),
                         authorizer::isAdmin,
@@ -220,7 +221,9 @@ class SessionFlowTest {
             }
             assertTrue(System.nanoTime() < deadline, "stream was not closed after logout");
         }
-        assertTrue(events <= 2, "at most the events queued before logout: " + events);
+        // On connect a stream gets the latest value of each event (tick, players, dimensions); at most
+        // one more tick can be queued before the logout takes effect.
+        assertTrue(events <= 4, "at most the events queued before logout: " + events);
         assertEquals(0, this.events.connectionCount());
     }
 

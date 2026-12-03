@@ -65,6 +65,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/server/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Online players
+         * @description Who is online, with ping. Other players are shown with name and ping only: no position,
+         *     dimension, inventory or IP. Sampled once per second.
+         */
+        get: operations["getServerPlayers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server/dimensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dimensions
+         * @description Loaded chunks, entities and tick duration per dimension. `tickMs*` is the wall-clock time
+         *     of that dimension's own tick, not the whole server tick (MSPT). Sampled once per second.
+         */
+        get: operations["getServerDimensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/server/tick": {
         parameters: {
             query?: never;
@@ -191,6 +233,31 @@ export interface components {
         Health: {
             /** @constant */
             status: "ok";
+        };
+        PlayerList: {
+            online: number;
+            max: number;
+            /** @description Sorted by name. */
+            players: components["schemas"]["OnlinePlayer"][];
+        };
+        OnlinePlayer: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            pingMs: number;
+        };
+        DimensionList: {
+            dimensions: components["schemas"]["Dimension"][];
+        };
+        Dimension: {
+            /** @description Dimension id, e.g. `minecraft:overworld`. */
+            id: string;
+            loadedChunks: number;
+            entities: number;
+            /** @description Mean duration of this dimension's tick over the last 10 seconds of active time, in milliseconds. */
+            tickMsMean10s: number | null;
+            /** @description Longest tick of this dimension in the last 10 seconds of active time, in milliseconds. */
+            tickMsMax10s: number | null;
         };
         ServerInfo: {
             minecraftVersion: string;
@@ -385,6 +452,76 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["ModList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getServerPlayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Online players. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "online": 1,
+                     *       "max": 20,
+                     *       "players": [
+                     *         {
+                     *           "id": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+                     *           "name": "Notch",
+                     *           "pingMs": 24
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PlayerList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getServerDimensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dimensions of the running server. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "dimensions": [
+                     *         {
+                     *           "id": "minecraft:overworld",
+                     *           "loadedChunks": 441,
+                     *           "entities": 312,
+                     *           "tickMsMean10s": 6.2,
+                     *           "tickMsMax10s": 14.8
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DimensionList"];
                 };
             };
             401: components["responses"]["Problem"];

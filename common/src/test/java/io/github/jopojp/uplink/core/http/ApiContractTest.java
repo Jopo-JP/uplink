@@ -45,9 +45,15 @@ class ApiContractTest {
             ticks.tickEnded();
         }
         events = new EventHub();
-        LiveEvents.start(events, ticks);
-        ApiServices services =
-                new ApiServices(TestFacts.FACTS, ticks, Optional.empty(), Optional.empty(), principal -> false, events);
+        LiveEvents.start(events, ticks, TestFacts.world());
+        ApiServices services = new ApiServices(
+                TestFacts.FACTS,
+                ticks,
+                TestFacts.world(),
+                Optional.empty(),
+                Optional.empty(),
+                principal -> false,
+                events);
         router = ApiRoutes.create(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local(), services);
         anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
         authorized = WebServers.start(
