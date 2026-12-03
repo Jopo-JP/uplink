@@ -1,0 +1,45 @@
+{
+  "app": {
+    "name": "Uplink",
+    "loading": "Loading…",
+    "error": "Uplink is not reachable. Check that the Minecraft server is running.",
+    "retry": "Try again"
+  },
+  "login": {
+    "title": "Log in",
+    "instructions": "Type this command in Minecraft to log in as your player:",
+    "copy": "Copy command",
+    "copied": "Copied",
+    "copyFailed": "Copy failed. Select the command and copy it yourself.",
+    "expiresIn_one": "Code expires in {{count}} second",
+    "expiresIn_other": "Code expires in {{count}} seconds",
+    "renewing": "Getting a new code…",
+    "rateLimited": "Too many login attempts from this device. Try again in {{count}} s.",
+    "unavailable": "Logins are disabled on this server. The server log says why.",
+    "failed": "Could not start the login.",
+    "hint": "Only use a code shown in your own browser. /uplink sessions lists every logged-in browser."
+  },
+  "session": {
+    "role": {
+      "player": "Player",
+      "admin": "Admin"
+    },
+    "logout": "Log out"
+  },
+  "tick": {
+    "title": "Server performance",
+    "tps": "TPS",
+    "tps10s": "last 10 s",
+    "tps1m": "1 min",
+    "mspt": "MSPT",
+    "msptMean": "mean",
+    "msptMax": "max",
+    "ms": "{{value}} ms",
+    "noTicks": "No tick finished in the last 10 s",
+    "status": {
+      "connecting": "Connecting…",
+      "live": "Live",
+      "reconnecting": "Reconnecting…"
+    }
+  }
+}

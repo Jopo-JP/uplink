@@ -1,0 +1,17 @@
+import i18n from "i18next";
+import { initReactI18next } from "react-i18next";
+import en from "./locales/en.json";
+
+export const defaultNS = "translation";
+export const resources = { en: { translation: en } } as const;
+
+// English is the source language and the explicit fallback (see docs/plan.md, i18n).
+void i18n.use(initReactI18next).init({
+  resources,
+  lng: "en",
+  fallbackLng: "en",
+  defaultNS,
+  interpolation: { escapeValue: false },
+});
+
+export default i18n;
