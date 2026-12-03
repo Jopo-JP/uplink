@@ -1,6 +1,8 @@
 package io.github.jopojp.uplink.core.http;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -14,6 +16,9 @@ public final class Router {
     private static final Logger LOGGER = LoggerFactory.getLogger(Router.class);
 
     private record Route(Access access, Handler handler) {}
+
+    /** A registered route, for contract tests and docs. */
+    public record RouteInfo(String method, String path, Access access) {}
 
     private final Authorizer authorizer;
     private final Map<String, Map<String, Route>> routes = new LinkedHashMap<>();
@@ -32,6 +37,14 @@ public final class Router {
             throw new IllegalStateException("Route already registered: " + method + " " + path);
         }
         return this;
+    }
+
+    /** All routes in registration order. */
+    public synchronized List<RouteInfo> routes() {
+        List<RouteInfo> result = new ArrayList<>();
+        routes.forEach((path, byMethod) ->
+                byMethod.forEach((method, route) -> result.add(new RouteInfo(method, path, route.access()))));
+        return List.copyOf(result);
     }
 
     public Response dispatch(Request request) {

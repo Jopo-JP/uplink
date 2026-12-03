@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -88,5 +89,18 @@ class RouterTest {
 
         assertEquals(500, response.status());
         assertTrue(!body(response).contains("secret internals"));
+    }
+
+    @Test
+    void listsRegisteredRoutesWithTheirAccess() {
+        Router router = new Router(Authorizer.publicOnly());
+        router.add("GET", "/a", Access.PUBLIC, request -> Response.json(200, Map.of()));
+        router.add("POST", "/a", Access.ADMIN, request -> Response.json(200, Map.of()));
+
+        assertEquals(
+                List.of(
+                        new Router.RouteInfo("GET", "/a", Access.PUBLIC),
+                        new Router.RouteInfo("POST", "/a", Access.ADMIN)),
+                router.routes());
     }
 }
