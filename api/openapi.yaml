@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: Uplink API
+  version: 0.1.0
+  summary: HTTP API served by the Uplink Minecraft mod.
+  description: |
+    Uplink serves this API from inside the Minecraft server process.
+
+    Conventions:
+    - All paths start with `/api/v1`.
+    - Errors use RFC 9457 problem details (`application/problem+json`).
+    - Timestamps are UTC (RFC 3339), units are part of the field name or documented.
+    - Every endpoint declares who may call it (`x-uplink-access`). Anything not public requires
+      authentication (added in milestone M2).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://127.0.0.1:25580
+    description: Default local bind address
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Liveness check
+      description: Returns `ok` while the Uplink web server is running. Reveals nothing else.
+      tags: [system]
+      security: []
+      x-uplink-access: public
+      responses:
+        "200":
+          description: The web server is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+        default:
+          $ref: "#/components/responses/Problem"
+tags:
+  - name: system
+    description: Server and API status.
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+      additionalProperties: false
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          example: about:blank
+        title:
+          type: string
+          example: Not Found
+        status:
+          type: integer
+          example: 404
+        detail:
+          type: string
+  responses:
+    Problem:
+      description: Error response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
