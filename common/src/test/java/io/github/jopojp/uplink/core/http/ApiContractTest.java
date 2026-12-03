@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import io.github.jopojp.uplink.core.metrics.TickStats;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -15,24 +16,42 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Contract tests: the real router and web server against {@code api/openapi.yaml}. */
+/**
+ * Contract tests: the real router and web server against {@code api/openapi.yaml}. One server uses
+ * the production authorizer (anonymous requests), the other allows everything so that the bodies
+ * of protected routes can be checked too.
+ */
 class ApiContractTest {
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
     private static Router router;
-    private static WebServer server;
+    private static WebServer anonymous;
+    private static WebServer authorized;
 
     @BeforeAll
     static void start() throws Exception {
-        router = ApiRoutes.create(Authorizer.publicOnly());
-        server = WebServers.start(WebServerConfig.defaults().withPort(0), router);
+        TickStats ticks = new TickStats();
+        for (int i = 0; i < 3; i++) {
+            ticks.tickStarted();
+            ticks.tickEnded();
+        }
+        ApiServices services = new ApiServices(ticks);
+        router = ApiRoutes.create(Authorizer.publicOnly(), services);
+        anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
+        authorized = WebServers.start(
+                WebServerConfig.defaults().withPort(0), ApiRoutes.create((access, request) -> true, services));
     }
 
     @AfterAll
     static void stop() {
-        server.stop();
+        anonymous.stop();
+        authorized.stop();
     }
 
     private static HttpResponse<String> send(String method, String path) throws Exception {
+        return send(anonymous, method, path);
+    }
+
+    private static HttpResponse<String> send(WebServer server, String method, String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
                 .method(method, HttpRequest.BodyPublishers.noBody())
                 .build();
@@ -43,6 +62,10 @@ class ApiContractTest {
     void everyOperationDeclaresWhoMayCallIt() {
         for (ApiContract.Operation operation : ApiContract.operations()) {
             assertNotNull(operation.access(), operation + " has no x-uplink-access");
+            assertEquals(
+                    operation.access().equals("public"),
+                    ApiContract.documentedAsAnonymous(operation),
+                    operation + ": only public operations may have `security: []`");
         }
     }
 
@@ -57,10 +80,23 @@ class ApiContractTest {
     }
 
     @Test
-    void publicGetRoutesMatchTheSpec() throws Exception {
+    void getRoutesMatchTheSpec() throws Exception {
         for (Router.RouteInfo route : router.routes()) {
-            if (route.method().equals("GET") && route.access() == Access.PUBLIC) {
-                ApiContract.assertMatches("GET", route.path(), send("GET", route.path()));
+            if (route.method().equals("GET")) {
+                HttpResponse<String> response = send(authorized, "GET", route.path());
+                assertEquals(200, response.statusCode(), route + ": " + response.body());
+                ApiContract.assertMatches("GET", route.path(), response);
+            }
+        }
+    }
+
+    @Test
+    void protectedRoutesRejectAnonymousRequests() throws Exception {
+        for (Router.RouteInfo route : router.routes()) {
+            if (route.access() != Access.PUBLIC) {
+                HttpResponse<String> response = send(route.method(), route.path());
+                assertEquals(401, response.statusCode(), route.toString());
+                ApiContract.assertMatches(route.method(), route.path(), response);
             }
         }
     }

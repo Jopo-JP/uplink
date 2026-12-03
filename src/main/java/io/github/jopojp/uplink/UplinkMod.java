@@ -6,12 +6,15 @@ import io.github.jopojp.uplink.core.UplinkLifecycle;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.http.ApiRoutes;
+import io.github.jopojp.uplink.core.http.ApiServices;
 import io.github.jopojp.uplink.core.http.Authorizer;
 import io.github.jopojp.uplink.core.http.Router;
 import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
 import io.github.jopojp.uplink.core.http.WebServerUnavailableException;
 import io.github.jopojp.uplink.core.http.WebServers;
+import io.github.jopojp.uplink.core.metrics.TickSnapshot;
+import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.security.InstanceKey;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -35,6 +38,7 @@ public final class UplinkMod {
         @Override
         public void onStart(ServerKind kind) {
             LOGGER.info("{} starting on {} server", UplinkInfo.NAME, kind.name().toLowerCase(java.util.Locale.ROOT));
+            tickStats = new TickStats();
             loadInstanceKey();
             startWebServer();
         }
@@ -48,6 +52,8 @@ public final class UplinkMod {
 
     private static volatile Path configDir;
     private static volatile InstanceKey instanceKey;
+    /** Replaced on every server start, so a new singleplayer world starts with fresh numbers. */
+    private static volatile TickStats tickStats = new TickStats();
     private static volatile WebServer webServer;
     private static volatile String webServerUrl;
 
@@ -67,6 +73,21 @@ public final class UplinkMod {
 
     public static void onServerStopped(MinecraftServer server) {
         LIFECYCLE.serverStopped();
+    }
+
+    /** Current tick statistics of the running (or last) server. */
+    public static TickSnapshot tickSnapshot() {
+        return tickStats.snapshot();
+    }
+
+    /** Called on the server thread at the start of every server tick. */
+    public static void onServerTickStart() {
+        tickStats.tickStarted();
+    }
+
+    /** Called on the server thread at the end of every server tick. */
+    public static void onServerTickEnd() {
+        tickStats.tickEnded();
     }
 
     /** The address the web server listens on, if it is running. */
@@ -116,7 +137,7 @@ public final class UplinkMod {
             LOGGER.info("Web server disabled in the config");
             return;
         }
-        Router router = ApiRoutes.create(Authorizer.publicOnly());
+        Router router = ApiRoutes.create(Authorizer.publicOnly(), new ApiServices(tickStats));
         try {
             webServer = WebServers.start(config, router);
             webServerUrl = "http://" + config.bind() + ":" + webServer.port();

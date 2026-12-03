@@ -20,6 +20,9 @@ info:
 servers:
   - url: http://127.0.0.1:25580
     description: Default local bind address
+# Default-deny: every operation needs a session unless it overrides this with `security: []`.
+security:
+  - session: []
 paths:
   /api/v1/health:
     get:
@@ -40,10 +43,48 @@ paths:
                 status: ok
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/server/tick:
+    get:
+      operationId: getServerTick
+      summary: Tick rate and tick duration
+      description: |
+        TPS and MSPT measured by Uplink around every server tick (all dimensions together).
+        TPS above the target rate, which happens while the server catches up after lag, is
+        reported as the target rate.
+      tags: [server]
+      x-uplink-access: player
+      responses:
+        "200":
+          description: Current tick statistics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TickStatus"
+              example:
+                tps10s: 19.98
+                tps1m: 20.0
+                msptMean10s: 12.41
+                msptMax10s: 48.03
+                targetTps: 20.0
+                ticks: 72000
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
 tags:
   - name: system
     description: Server and API status.
+  - name: server
+    description: Minecraft server performance.
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: uplink_session
+      description: |
+        Session cookie set after logging in with a code from `/uplink link` (milestone M2).
+        `HttpOnly`, `SameSite=Strict`.
   schemas:
     Health:
       type: object
@@ -52,6 +93,34 @@ components:
         status:
           type: string
           const: ok
+      additionalProperties: false
+    TickStatus:
+      type: object
+      required: [tps10s, tps1m, msptMean10s, msptMax10s, targetTps, ticks]
+      properties:
+        tps10s:
+          type: number
+          minimum: 0
+          description: Ticks per second over the last 10 seconds, at most `targetTps`.
+        tps1m:
+          type: number
+          minimum: 0
+          description: Ticks per second over the last minute, at most `targetTps`.
+        msptMean10s:
+          type: [number, "null"]
+          minimum: 0
+          description: Mean milliseconds per tick over the last 10 seconds. `null` if no tick finished in that time.
+        msptMax10s:
+          type: [number, "null"]
+          minimum: 0
+          description: Longest tick in the last 10 seconds, in milliseconds. `null` if no tick finished in that time.
+        targetTps:
+          type: number
+          description: Tick rate the server aims for (20 in vanilla).
+        ticks:
+          type: integer
+          minimum: 0
+          description: Ticks finished since the server started.
       additionalProperties: false
     Problem:
       type: object
