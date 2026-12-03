@@ -23,10 +23,18 @@ permission check (#8), dedicated-server smoke tests for all four targets in CI a
 launcher; the other targets are covered by CI on dedicated servers and get the full checklist
 before the first release. Automating the integrated-server checks: #49.
 
+**v0.1.0** is released on GitHub (M1 state, not on Modrinth/CurseForge).
+
+**M2 Vertical slice is in progress.** Done: config file `config/uplink.json` with schema version,
+migrations and per-setting fallback (#11, [docs/configuration.md](configuration.md)).
+
 Open next steps, in order:
 
-1. [ ] Decide on release 0.1.0 (release PR #42).
-2. [ ] Start **M2** vertical slice (see §16).
+1. [ ] Instance key, HMAC hashing and fingerprint invalidation (#12).
+2. [ ] OpenAPI skeleton and contract-test harness (#13).
+3. [ ] Measure TPS and MSPT (#14).
+4. [ ] Central default-deny authorization (#16), login by code and sessions (#15).
+5. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
