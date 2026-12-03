@@ -10,6 +10,7 @@ import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
 import io.github.jopojp.uplink.core.http.WebServerUnavailableException;
 import io.github.jopojp.uplink.core.http.WebServers;
+import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,7 +40,8 @@ public final class UplinkMod {
         }
     });
 
-    private static WebServer webServer;
+    private static volatile WebServer webServer;
+    private static volatile String webServerUrl;
 
     private UplinkMod() {}
 
@@ -55,6 +57,11 @@ public final class UplinkMod {
         LIFECYCLE.serverStopped();
     }
 
+    /** The address the web server listens on, if it is running. */
+    public static Optional<String> webServerUrl() {
+        return Optional.ofNullable(webServerUrl);
+    }
+
     // TODO(#11): read settings from config/uplink.json instead of the defaults.
     private static void startWebServer() {
         WebServerConfig config = WebServerConfig.defaults();
@@ -66,7 +73,8 @@ public final class UplinkMod {
         SystemRoutes.register(router);
         try {
             webServer = WebServers.start(config, router);
-            LOGGER.info("Web server listening on http://{}:{}", config.bind(), webServer.port());
+            webServerUrl = "http://" + config.bind() + ":" + webServer.port();
+            LOGGER.info("Web server listening on {}", webServerUrl);
             if (config.bindsAllInterfaces()) {
                 LOGGER.warn(
                         "Web server is bound to all interfaces ({}). Expose it only through a reverse proxy with HTTPS.",
@@ -80,6 +88,7 @@ public final class UplinkMod {
 
     private static void stopWebServer() {
         if (webServer != null) {
+            webServerUrl = null;
             webServer.stop();
             webServer = null;
         }

@@ -19,6 +19,7 @@
     "fabricloader": ">=${loader}",
     "minecraft": "${minecraft}",
     "fabric-api-base": "*",
-    "fabric-lifecycle-events-v1": "*"
+    "fabric-lifecycle-events-v1": "*",
+    "fabric-command-api-v2": "*"
   }
 }

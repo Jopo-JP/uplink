@@ -1,0 +1,70 @@
+package io.github.jopojp.uplink.command;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import io.github.jopojp.uplink.UplinkMod;
+import io.github.jopojp.uplink.core.UplinkInfo;
+import io.github.jopojp.uplink.core.command.CommandAccess;
+import io.github.jopojp.uplink.core.command.CommandPermissions;
+import io.github.jopojp.uplink.core.command.CommandSender;
+import java.util.function.Predicate;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * The {@code /uplink} command tree. Every node uses Uplink's own permission check through
+ * {@link #requires(CommandAccess)}, which hides it from the command tree and blocks execution.
+ */
+public final class UplinkCommand {
+    private UplinkCommand() {}
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(UplinkInfo.MOD_ID)
+                .requires(requires(CommandAccess.EVERYONE))
+                .executes(context -> {
+                    context.getSource()
+                            .sendSuccess(
+                                    () -> Component.literal(UplinkInfo.NAME + " " + UplinkMod.VERSION + " (Minecraft "
+                                            + UplinkMod.MINECRAFT + ")"),
+                                    false);
+                    return 1;
+                })
+                .then(Commands.literal("status")
+                        .requires(requires(CommandAccess.ADMIN))
+                        .executes(context -> {
+                            String web = UplinkMod.webServerUrl()
+                                    .map(url -> "listening on " + url)
+                                    .orElse("not running");
+                            context.getSource().sendSuccess(() -> Component.literal("Web server: " + web), false);
+                            return 1;
+                        }));
+        dispatcher.register(root);
+    }
+
+    static Predicate<CommandSourceStack> requires(CommandAccess access) {
+        return source -> CommandPermissions.allows(access, sender(source));
+    }
+
+    static CommandSender sender(CommandSourceStack source) {
+        int level = permissionLevel(source);
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            return CommandSender.other(level);
+        }
+        MinecraftServer server = source.getServer();
+        boolean owner = !server.isDedicatedServer() && server.isSingleplayerOwner(player.getGameProfile());
+        return CommandSender.player(level, owner);
+    }
+
+    private static int permissionLevel(CommandSourceStack source) {
+        for (int level = CommandSender.MAX_PERMISSION_LEVEL; level > 0; level--) {
+            if (source.hasPermission(level)) {
+                return level;
+            }
+        }
+        return 0;
+    }
+}
