@@ -28,6 +28,13 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // Contract tests: validates responses against the OpenAPI 3.1 spec in api/.
+    testImplementation("com.networknt:json-schema-validator:3.0.9")
+}
+
+// The OpenAPI spec is on the test classpath (`classpath:openapi.yaml`) for the contract tests.
+sourceSets.test {
+    resources.srcDir(rootProject.file("api"))
 }
 
 tasks.test {
