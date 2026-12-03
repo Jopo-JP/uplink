@@ -37,7 +37,7 @@ export function DashboardPage({ session }: { session: Session }) {
           <CardHeader>
             <CardTitle>{t("tick.title")}</CardTitle>
             <CardAction>
-              <StatusBadge status={status} />
+              <StatusBadge status={tick?.paused ? "paused" : status} />
             </CardAction>
           </CardHeader>
           <CardContent>{tick ? <TickStats tick={tick} /> : <Skeleton className="h-20 w-full" />}</CardContent>
@@ -47,7 +47,7 @@ export function DashboardPage({ session }: { session: Session }) {
   );
 }
 
-function StatusBadge({ status }: { status: StreamStatus }) {
+function StatusBadge({ status }: { status: StreamStatus | "paused" }) {
   const { t } = useTranslation();
   return (
     <Badge variant={status === "live" ? "outline" : "secondary"} aria-live="polite">
@@ -66,7 +66,8 @@ function TickStats({ tick }: { tick: TickStatus }) {
       <Stat label={`${t("tick.tps")} · ${t("tick.tps1m")}`} value={oneDecimal.format(tick.tps1m)} />
       <Stat label={`${t("tick.mspt")} · ${t("tick.msptMean")}`} value={ms(tick.msptMean10s)} />
       <Stat label={`${t("tick.mspt")} · ${t("tick.msptMax")}`} value={ms(tick.msptMax10s)} />
-      {tick.msptMean10s === null && (
+      {tick.paused && <p className="col-span-full text-sm text-muted-foreground">{t("tick.pausedHint")}</p>}
+      {!tick.paused && tick.msptMean10s === null && (
         <p className="col-span-full text-sm text-muted-foreground">{t("tick.noTicks")}</p>
       )}
     </dl>
