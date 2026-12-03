@@ -18,6 +18,7 @@ import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
 import io.github.jopojp.uplink.core.http.WebServerUnavailableException;
 import io.github.jopojp.uplink.core.http.WebServers;
+import io.github.jopojp.uplink.core.http.WebUi;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.security.InstanceKey;
@@ -166,13 +167,18 @@ public final class UplinkMod {
         Authenticator authenticator = worldAccess.sessions()
                 .<Authenticator>map(sessions -> new SessionAuthenticator(sessions, authorizer::isAdmin))
                 .orElse(Authenticator.none());
+        WebUi webUi = WebUi.bundled();
+        if (webUi.isEmpty()) {
+            LOGGER.warn("This Uplink jar was built without the web UI; only the API is available");
+        }
         EventHub hub = new EventHub();
         LiveEvents.start(hub, tickStats);
         Router router = ApiRoutes.create(
                 authenticator,
                 authorizer,
                 web.requestGuard(),
-                new ApiServices(tickStats, worldAccess.sessions(), worldAccess.login(), authorizer::isAdmin, hub));
+                new ApiServices(tickStats, worldAccess.sessions(), worldAccess.login(), authorizer::isAdmin, hub),
+                webUi);
         try {
             webServer = WebServers.start(config, router);
             events = hub;
