@@ -21,8 +21,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # java-kotlin and javascript-typescript are added once code exists (M1/M2).
-        language: [actions]
+        # javascript-typescript is added with the web UI (M2).
+        include:
+          - language: actions
+            build-mode: none
+          # Buildless extraction: no Minecraft toolchain needed. It covers common/ and the
+          # loader code active in the VCS version; Stonecutter comments out the other loaders.
+          - language: java-kotlin
+            build-mode: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,4 +36,5 @@ jobs:
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
