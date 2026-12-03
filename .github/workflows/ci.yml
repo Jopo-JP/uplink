@@ -96,6 +96,7 @@ jobs:
               - 'gradle/**'
               - 'gradle.properties'
               - 'gradlew'
+              - 'scripts/**'
               - 'api/**'
               - '.github/workflows/ci.yml'
             web:
@@ -139,6 +140,37 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  smoke:
+    name: Smoke test ${{ matrix.target }}
+    needs: mod
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: 1.20.1-forge
+            image: itzg/minecraft-server:java17@sha256:06fd1b2d75c0a52215612993ba613eb94913c4cd2959716548dbf52bd9079179
+          - target: 1.20.1-fabric
+            image: itzg/minecraft-server:java17@sha256:06fd1b2d75c0a52215612993ba613eb94913c4cd2959716548dbf52bd9079179
+          - target: 1.21.1-neoforge
+            image: itzg/minecraft-server:java21@sha256:b1d34119a22fdc0b9add9f60d3e4cba3899dc4a7ca0112f46a8414c261272c4e
+          - target: 1.21.1-fabric
+            image: itzg/minecraft-server:java21@sha256:b1d34119a22fdc0b9add9f60d3e4cba3899dc4a7ca0112f46a8414c261272c4e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: uplink-jars
+          path: jars
+      - name: Run dedicated server smoke test
+        env:
+          TARGET: ${{ matrix.target }}
+          IMAGE: ${{ matrix.image }}
+        run: scripts/smoke-test.sh "$TARGET" "$(ls jars/"$TARGET"/build/libs/uplink-*+mc"$TARGET".jar)" "$IMAGE"
+
   web:
     name: Web lint, typecheck and build
     needs: changes
@@ -171,7 +203,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [commitlint, changes, mod, web, api]
+    needs: [commitlint, changes, mod, smoke, web, api]
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate results
