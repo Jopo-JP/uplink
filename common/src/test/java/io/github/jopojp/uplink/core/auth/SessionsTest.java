@@ -34,14 +34,14 @@ class SessionsTest {
     private Instant now = Instant.parse("2026-12-03T20:00:00Z");
 
     private Path file() {
-        return dir.resolve("uplink").resolve("sessions.json");
+        return dir.resolve("uplink").resolve("credentials.json");
     }
 
-    private SessionStore store() {
-        return SessionStore.load(file(), Runnable::run);
+    private CredentialStore store() {
+        return CredentialStore.load(file(), Runnable::run);
     }
 
-    private Sessions sessions(SessionStore store) {
+    private Sessions sessions(CredentialStore store) {
         Clock clock = new Clock() {
             @Override
             public ZoneOffset getZone() {
@@ -150,16 +150,16 @@ class SessionsTest {
 
     @Test
     void changedInstanceKeyDeletesAllSessions() {
-        SessionStore store = store();
+        CredentialStore store = store();
         Sessions sessions = sessions(store);
         CredentialKeyCheck.reconcile(store, key);
         String secret = sessions.issue(ALEX, false);
 
-        SessionStore reloaded = store();
+        CredentialStore reloaded = store();
         assertEquals(CredentialKeyCheck.Outcome.MATCHED, CredentialKeyCheck.reconcile(reloaded, key));
         assertTrue(resolve(sessions(reloaded), secret).isPresent());
 
-        SessionStore copied = store();
+        CredentialStore copied = store();
         assertEquals(CredentialKeyCheck.Outcome.CLEARED, CredentialKeyCheck.reconcile(copied, InstanceKey.generate()));
         assertTrue(copied.isEmpty());
         assertTrue(store().isEmpty(), "the deletion is persisted");
@@ -170,7 +170,7 @@ class SessionsTest {
         Files.createDirectories(file().getParent());
         Files.writeString(file(), "{ broken");
 
-        SessionStore store = store();
+        CredentialStore store = store();
 
         assertTrue(store.isEmpty());
         assertEquals(1, store.problems().size());

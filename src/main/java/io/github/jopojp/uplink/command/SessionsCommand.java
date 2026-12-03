@@ -6,7 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.jopojp.uplink.UplinkMod;
 import io.github.jopojp.uplink.auth.WorldAccess;
-import io.github.jopojp.uplink.core.auth.SessionStore;
+import io.github.jopojp.uplink.core.auth.CredentialStore;
 import io.github.jopojp.uplink.core.auth.Sessions;
 import io.github.jopojp.uplink.core.command.CommandAccess;
 import java.time.Duration;
@@ -45,14 +45,14 @@ final class SessionsCommand {
         if (sessions.isEmpty()) {
             return 0;
         }
-        List<SessionStore.Entry> own = sessions.get().list(player.getUUID());
+        List<CredentialStore.Entry> own = sessions.get().list(player.getUUID());
         if (own.isEmpty()) {
             source.sendSuccess(() -> Component.literal("No browser is logged in with your account"), false);
             return 0;
         }
         Instant now = Instant.now();
         source.sendSuccess(() -> Component.literal("Browsers logged in with your account (" + own.size() + "):"), false);
-        for (SessionStore.Entry entry : own) {
+        for (CredentialStore.Entry entry : own) {
             String line = "- logged in " + ago(entry.createdAt(), now) + ", last used " + ago(entry.lastSeenAt(), now);
             source.sendSuccess(() -> Component.literal(line), false);
         }

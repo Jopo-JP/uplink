@@ -3,10 +3,11 @@ package io.github.jopojp.uplink.auth;
 import com.mojang.authlib.GameProfile;
 import io.github.jopojp.uplink.UplinkMod;
 import io.github.jopojp.uplink.core.auth.AdminGrants;
+import io.github.jopojp.uplink.core.auth.ApiTokens;
 import io.github.jopojp.uplink.core.auth.LoginChallenges;
 import io.github.jopojp.uplink.core.auth.OperatorLevels;
 import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
-import io.github.jopojp.uplink.core.auth.SessionStore;
+import io.github.jopojp.uplink.core.auth.CredentialStore;
 import io.github.jopojp.uplink.core.auth.Sessions;
 import io.github.jopojp.uplink.core.security.CredentialKeyCheck;
 import io.github.jopojp.uplink.core.security.InstanceKey;
@@ -37,19 +38,24 @@ public final class WorldAccess {
     private final OperatorLevels operators = new OperatorLevels();
     private final RoleAuthorizer authorizer;
     private final Optional<Sessions> sessions;
+    private final Optional<ApiTokens> tokens;
     private final Optional<LoginChallenges> login;
     private int ticksUntilRefresh;
 
-    private WorldAccess(ExecutorService writer, AdminGrants grants, Optional<Sessions> sessions) {
+    /** Sessions and API tokens share one credential store, so a changed key clears both at once. */
+    private record Credentials(Sessions sessions, ApiTokens tokens) {}
+
+    private WorldAccess(ExecutorService writer, AdminGrants grants, Optional<Credentials> credentials) {
         this.writer = writer;
         this.grants = grants;
         this.authorizer = new RoleAuthorizer(operators, grants);
-        this.sessions = sessions;
+        this.sessions = credentials.map(Credentials::sessions);
+        this.tokens = credentials.map(Credentials::tokens);
         this.login = sessions.map(ignored -> new LoginChallenges(Clock.systemUTC()));
     }
 
     /**
-     * Loads {@code <world>/uplink/admins.json} and {@code sessions.json}; called on the server thread
+     * Loads {@code <world>/uplink/admins.json} and {@code credentials.json}; called on the server thread
      * while starting. Without an instance key there are no sessions (logins are disabled).
      */
     public static WorldAccess open(MinecraftServer server, Optional<InstanceKey> instanceKey) {
@@ -64,21 +70,29 @@ public final class WorldAccess {
                 .normalize();
         AdminGrants grants = AdminGrants.load(dir.resolve("admins.json"), writer);
         grants.problems().forEach(problem -> UplinkMod.LOGGER.warn("Admin grants: {}", problem));
-        Optional<Sessions> sessions = instanceKey.map(key -> openSessions(dir.resolve("sessions.json"), writer, key));
-        WorldAccess access = new WorldAccess(writer, grants, sessions);
+        Optional<Credentials> credentials =
+                instanceKey.map(key -> openCredentials(dir.resolve("credentials.json"), writer, key));
+        WorldAccess access = new WorldAccess(writer, grants, credentials);
         access.refresh(server);
         return access;
     }
 
-    private static Sessions openSessions(Path file, ExecutorService writer, InstanceKey key) {
-        SessionStore store = SessionStore.load(file, writer);
-        store.problems().forEach(problem -> UplinkMod.LOGGER.warn("Sessions: {}", problem));
+    private static Credentials openCredentials(Path file, ExecutorService writer, InstanceKey key) {
+        CredentialStore store = CredentialStore.load(file, writer);
+        store.problems().forEach(problem -> UplinkMod.LOGGER.warn("Credentials: {}", problem));
         if (CredentialKeyCheck.reconcile(store, key) == CredentialKeyCheck.Outcome.CLEARED) {
             UplinkMod.LOGGER.warn(
                     "The instance key changed since this world was last used (copied world or new key); "
-                            + "deleted all browser sessions. Players have to log in again.");
+                            + "deleted all browser sessions and API tokens. Players have to log in again.");
         }
-        return new Sessions(store, new SecretHasher(key, KeyPurpose.SESSION), Clock.systemUTC());
+        return new Credentials(
+                new Sessions(store, new SecretHasher(key, KeyPurpose.SESSION), Clock.systemUTC()),
+                new ApiTokens(store, new SecretHasher(key, KeyPurpose.API_TOKEN), Clock.systemUTC()));
+    }
+
+    /** API tokens; empty when logins are disabled (no instance key). */
+    public Optional<ApiTokens> tokens() {
+        return tokens;
     }
 
     /** The central authorization check for this world. */

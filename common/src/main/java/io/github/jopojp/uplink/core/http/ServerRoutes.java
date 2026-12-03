@@ -1,5 +1,6 @@
 package io.github.jopojp.uplink.core.http;
 
+import io.github.jopojp.uplink.core.auth.Scopes;
 import io.github.jopojp.uplink.core.metrics.JvmStats;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.metrics.TickStats;
@@ -17,7 +18,7 @@ public final class ServerRoutes {
     private ServerRoutes() {}
 
     public static void register(Router router, ApiServices services) {
-        router.add("GET", "/api/v1/server", Access.PLAYER, request -> {
+        router.add("GET", "/api/v1/server", Access.PLAYER, Scopes.SERVER_READ, request -> {
             ServerFacts facts = services.facts();
             Map<String, Object> loader = new LinkedHashMap<>();
             loader.put("name", facts.loaderName());
@@ -41,16 +42,19 @@ public final class ServerRoutes {
                 "GET",
                 "/api/v1/server/players",
                 Access.PLAYER,
+                Scopes.SERVER_READ,
                 request -> Response.json(200, playerList(services.world().get())));
         router.add(
                 "GET",
                 "/api/v1/server/dimensions",
                 Access.PLAYER,
+                Scopes.SERVER_READ,
                 request -> Response.json(200, dimensionList(services.world().get())));
         router.add(
                 "GET",
                 "/api/v1/server/jvm",
                 Access.PLAYER,
+                Scopes.SERVER_READ,
                 request -> Response.json(200, jvmStatus(JvmStats.snapshot())));
         // Admins only: exact versions show which known vulnerabilities to try.
         router.add("GET", "/api/v1/server/mods", Access.ADMIN, request -> {
@@ -69,6 +73,7 @@ public final class ServerRoutes {
                 "GET",
                 "/api/v1/server/tick",
                 Access.PLAYER,
+                Scopes.SERVER_READ,
                 request -> Response.json(200, tickStatus(services.tickStats().snapshot())));
     }
 

@@ -24,11 +24,11 @@ public final class Sessions {
     public static final Duration IDLE_TIMEOUT = Duration.ofDays(7);
     static final int MAX_SESSIONS_PER_PLAYER = 20;
 
-    private final SessionStore store;
+    private final CredentialStore store;
     private final SecretHasher hasher;
     private final Clock clock;
 
-    public Sessions(SessionStore store, SecretHasher hasher, Clock clock) {
+    public Sessions(CredentialStore store, SecretHasher hasher, Clock clock) {
         this.store = Objects.requireNonNull(store, "store");
         this.hasher = Objects.requireNonNull(hasher, "hasher");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -52,11 +52,11 @@ public final class Sessions {
      */
     public Optional<Resolved> resolve(String secret, Predicate<Principal> isAdminNow) {
         String hash = hasher.hash(secret);
-        Optional<SessionStore.Entry> found = store.get(hash);
+        Optional<CredentialStore.Entry> found = store.get(hash);
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        SessionStore.Entry entry = found.get();
+        CredentialStore.Entry entry = found.get();
         Instant now = clock.instant();
         Instant expiresAt = entry.createdAt().plus(ABSOLUTE_LIFETIME);
         if (now.isAfter(expiresAt) || now.isAfter(entry.lastSeenAt().plus(IDLE_TIMEOUT))) {
@@ -76,11 +76,11 @@ public final class Sessions {
 
     /** The player of a valid session ID, without updating or rotating anything. */
     public Optional<Principal> peek(String secret) {
-        Optional<SessionStore.Entry> found = store.get(hasher.hash(secret));
+        Optional<CredentialStore.Entry> found = store.get(hasher.hash(secret));
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        SessionStore.Entry entry = found.get();
+        CredentialStore.Entry entry = found.get();
         Instant now = clock.instant();
         if (now.isAfter(entry.createdAt().plus(ABSOLUTE_LIFETIME))
                 || now.isAfter(entry.lastSeenAt().plus(IDLE_TIMEOUT))) {
@@ -106,14 +106,14 @@ public final class Sessions {
     }
 
     /** Sessions of a player, oldest first. */
-    public List<SessionStore.Entry> list(UUID player) {
+    public List<CredentialStore.Entry> list(UUID player) {
         return store.forPlayer(player);
     }
 
     private String store(Principal principal, boolean admin, Instant createdAt, Instant now) {
         String secret = SecretHasher.newSecret();
         store.put(
-                new SessionStore.Entry(hasher.hash(secret), principal.id(), principal.name(), createdAt, now, admin),
+                new CredentialStore.Entry(hasher.hash(secret), principal.id(), principal.name(), createdAt, now, admin),
                 MAX_SESSIONS_PER_PLAYER);
         return secret;
     }
