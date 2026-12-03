@@ -1,7 +1,17 @@
 # Singleplayer checklist
 
-Version: 2 (2026-12-03). Re-run on any change to side handling, lifecycle or permissions, and
-before every release. Record results in the PR.
+Version: 3 (2026-12-03). Record results in the PR or issue.
+
+**When to run it**
+
+- **Before every release:** full checklist on all targets.
+- **On changes to side handling, lifecycle or permissions:** short form, one target per Minecraft
+  version (e.g. 1.20.1 Forge and 1.21.1 Fabric). Command and permission code is shared by all
+  loaders; the per-loader registration is covered by the dedicated-server smoke tests in CI.
+- **Not needed** for Minecraft, loader or dependency updates alone: CI builds every target and
+  runs the dedicated-server smoke tests (`scripts/smoke-test.sh`).
+
+Automating the integrated-server rows is tracked in #49.
 
 | # | Check | 1.20.1 Forge | 1.20.1 Fabric | 1.21.1 NeoForge | 1.21.1 Fabric |
 | --- | --- | --- | --- | --- | --- |
