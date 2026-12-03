@@ -35,6 +35,7 @@ class ApiContractTest {
     private static Router router;
     private static WebServer anonymous;
     private static WebServer authorized;
+    private static EventHub events;
 
     @BeforeAll
     static void start() throws Exception {
@@ -43,7 +44,9 @@ class ApiContractTest {
             ticks.tickStarted();
             ticks.tickEnded();
         }
-        ApiServices services = new ApiServices(ticks, Optional.empty(), Optional.empty(), principal -> false);
+        events = new EventHub();
+        LiveEvents.start(events, ticks);
+        ApiServices services = new ApiServices(ticks, Optional.empty(), Optional.empty(), principal -> false, events);
         router = ApiRoutes.create(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local(), services);
         anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
         authorized = WebServers.start(
@@ -57,6 +60,7 @@ class ApiContractTest {
 
     @AfterAll
     static void stop() {
+        events.close();
         anonymous.stop();
         authorized.stop();
     }
@@ -100,7 +104,7 @@ class ApiContractTest {
     @Test
     void getRoutesMatchTheSpec() throws Exception {
         for (Router.RouteInfo route : router.routes()) {
-            if (route.method().equals("GET")) {
+            if (route.method().equals("GET") && !ApiContract.isEventStream("GET", route.path())) {
                 HttpResponse<String> response = send(authorized, "GET", route.path());
                 assertEquals(200, response.statusCode(), route + ": " + response.body());
                 ApiContract.assertMatches("GET", route.path(), response);
@@ -152,6 +156,29 @@ class ApiContractTest {
 
     private static String[] csrfHeaders(WebServer server) {
         return new String[] {"Origin", "http://127.0.0.1:" + server.port(), "X-Uplink-CSRF", "1"};
+    }
+
+    @Test
+    void eventStreamStartsWithRetryAndCurrentValues() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + authorized.port() + "/api/v1/events"))
+                .header("Accept", "text/event-stream")
+                .build();
+        HttpResponse<java.util.stream.Stream<String>> response =
+                CLIENT.send(request, HttpResponse.BodyHandlers.ofLines());
+
+        assertEquals(200, response.statusCode());
+        assertEquals(
+                "text/event-stream",
+                response.headers().firstValue("Content-Type").orElse("").split(";")[0]);
+        try (java.util.stream.Stream<String> lines = response.body()) {
+            List<String> first = lines.limit(5).toList();
+            assertEquals("retry: 5000", first.get(0));
+            assertEquals("event: server.tick", first.get(2));
+            assertTrue(first.get(3).startsWith("data: "), first.toString());
+            ApiContract.assertValid(
+                    "/components/schemas/TickStatus", first.get(3).substring("data: ".length()));
+        }
     }
 
     @Test
