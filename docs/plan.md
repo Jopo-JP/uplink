@@ -37,7 +37,7 @@ draft in `api/sse.md` (#13). TPS/MSPT from tick hooks on every loader, `GET /api
 `/uplink admin grant|revoke|list`, grants in `<world>/uplink/admins.json` written off the server
 thread ([docs/permissions.md](permissions.md)), request guards: Host validation, CSRF (Origin +
 `X-Uplink-CSRF`), CORS off, `web.publicUrl` and `web.trustedProxies` (#16). Sessions (part of
-#15): fixed pipeline guard -> authenticator -> authorizer, `<world>/uplink/sessions.json` with HMAC
+#15): fixed pipeline guard -> authenticator -> authorizer, `<world>/uplink/credentials.json` with HMAC
 hashes and key fingerprint check, 30 d absolute / 7 d idle, new ID on role change,
 `GET`/`DELETE /api/v1/session`, `/uplink sessions`. Login by code: `POST /api/v1/login/challenges`
 and `/session`, `/uplink link`, one use per code, player lockout and IP/global limits (#15).
@@ -59,8 +59,11 @@ Open next steps, in order:
    and reason per area, one shared event stream, status colours as theme tokens. The visual
    direction is deliberately open: the maintainer wants to compare full directions (Andon board,
    "Tiefenschnitt", canon) as theme variants in separate branches with real data (#20); see
-   `web/.impeccable/surfaces/src-app-tsx.md`. Then personal settings (#22), API tokens (#23),
-   Playwright E2E (#25); spark source (#55).
+   `web/.impeccable/surfaces/src-app-tsx.md`. API tokens (part of #23): `uplink_<id>_<secret>`,
+   HMAC in the shared credential store, `Authorization: Bearer` only, scope `server:read` on the read
+   endpoints and the event stream, `/uplink token create|list|revoke` (players only for create).
+   Then token management in the web UI (#23), personal settings (#22), Playwright E2E (#25);
+   spark source (#55).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
