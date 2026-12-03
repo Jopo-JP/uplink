@@ -21,13 +21,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # javascript-typescript is added with the web UI (M2).
         include:
           - language: actions
             build-mode: none
           # Buildless extraction: no Minecraft toolchain needed. It covers common/ and the
           # loader code active in the VCS version; Stonecutter comments out the other loaders.
           - language: java-kotlin
+            build-mode: none
+          - language: javascript-typescript
             build-mode: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

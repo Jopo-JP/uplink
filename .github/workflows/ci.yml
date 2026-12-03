@@ -108,7 +108,6 @@ jobs:
               - 'api/**'
               - 'redocly.yaml'
 
-  # web is a placeholder until M2.
   mod:
     name: Mod build and tests
     needs: changes
@@ -180,10 +179,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: API types match api/openapi.yaml
         run: |
-          if [ ! -d web ]; then echo "No web UI yet (M2)."; exit 0; fi
-          echo "::error::Web UI exists but CI job is not wired up yet."; exit 1
+          pnpm --filter @uplink/web api
+          git diff --exit-code -- web/src/api/schema.d.ts ||
+            { echo "::error::Run 'pnpm --filter @uplink/web api' and commit web/src/api/schema.d.ts."; exit 1; }
+      - name: Lint and format (Biome)
+        run: pnpm --filter @uplink/web lint
+      - name: Typecheck
+        run: pnpm --filter @uplink/web typecheck
+      - name: Unit tests (Vitest)
+        run: pnpm --filter @uplink/web test
+      - name: Build
+        run: pnpm --filter @uplink/web build
 
   api:
     name: OpenAPI lint
