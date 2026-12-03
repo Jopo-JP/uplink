@@ -1,11 +1,22 @@
 package io.github.jopojp.uplink.core.http;
 
+import io.github.jopojp.uplink.core.auth.Principal;
+import io.github.jopojp.uplink.core.auth.Sessions;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Predicate;
 
-/** What the API routes read from the running server. */
-public record ApiServices(TickStats tickStats) {
+/**
+ * What the API routes read from the running server.
+ *
+ * @param sessions empty when logins are unavailable (no instance key)
+ * @param isAdmin the current admin check (operator level 4 and grant)
+ */
+public record ApiServices(TickStats tickStats, Optional<Sessions> sessions, Predicate<Principal> isAdmin) {
     public ApiServices {
         Objects.requireNonNull(tickStats, "tickStats");
+        Objects.requireNonNull(sessions, "sessions");
+        Objects.requireNonNull(isAdmin, "isAdmin");
     }
 }

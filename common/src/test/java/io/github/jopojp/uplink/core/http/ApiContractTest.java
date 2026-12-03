@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.jopojp.uplink.core.auth.Authentication;
+import io.github.jopojp.uplink.core.auth.Authenticator;
+import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -12,7 +15,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -25,6 +30,8 @@ import org.junit.jupiter.api.Test;
  */
 class ApiContractTest {
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
+    private static final Principal TEST_PLAYER =
+            new Principal(UUID.fromString("00000000-0000-0000-0000-00000000a1e4"), "Alex");
     private static Router router;
     private static WebServer anonymous;
     private static WebServer authorized;
@@ -36,12 +43,16 @@ class ApiContractTest {
             ticks.tickStarted();
             ticks.tickEnded();
         }
-        ApiServices services = new ApiServices(ticks);
-        router = ApiRoutes.create(Authorizer.publicOnly(), RequestGuard.local(), services);
+        ApiServices services = new ApiServices(ticks, Optional.empty(), principal -> false);
+        router = ApiRoutes.create(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local(), services);
         anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
         authorized = WebServers.start(
                 WebServerConfig.defaults().withPort(0),
-                ApiRoutes.create((access, request) -> true, RequestGuard.local(), services));
+                ApiRoutes.create(
+                        request -> Authentication.of(TEST_PLAYER),
+                        (access, request) -> true,
+                        RequestGuard.local(),
+                        services));
     }
 
     @AfterAll
@@ -101,7 +112,7 @@ class ApiContractTest {
     void protectedRoutesRejectAnonymousRequests() throws Exception {
         for (Router.RouteInfo route : router.routes()) {
             if (route.access() != Access.PUBLIC) {
-                HttpResponse<String> response = send(route.method(), route.path());
+                HttpResponse<String> response = send(anonymous, route.method(), route.path(), csrfHeaders(anonymous));
                 assertEquals(401, response.statusCode(), route.toString());
                 ApiContract.assertMatches(route.method(), route.path(), response);
             }
@@ -127,6 +138,20 @@ class ApiContractTest {
         for (HttpResponse<String> response : List.of(notFound, forbidden, notAllowed)) {
             ApiContract.assertValid("/components/schemas/Problem", response.body());
         }
+    }
+
+    @Test
+    void logoutClearsTheSessionCookie() throws Exception {
+        HttpResponse<String> response = send(authorized, "DELETE", "/api/v1/session", csrfHeaders(authorized));
+
+        assertEquals(204, response.statusCode());
+        ApiContract.assertMatches("DELETE", "/api/v1/session", response);
+        assertTrue(response.headers().allValues("Set-Cookie").stream()
+                .anyMatch(cookie -> cookie.startsWith("uplink_session=;") && cookie.contains("Max-Age=0")));
+    }
+
+    private static String[] csrfHeaders(WebServer server) {
+        return new String[] {"Origin", "http://127.0.0.1:" + server.port(), "X-Uplink-CSRF", "1"};
     }
 
     @Test

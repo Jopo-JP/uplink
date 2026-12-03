@@ -3,6 +3,7 @@ package io.github.jopojp.uplink.core.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.jopojp.uplink.core.auth.Authenticator;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -19,7 +20,7 @@ class JdkWebServerTest {
 
     @BeforeEach
     void start() throws Exception {
-        Router router = new Router(Authorizer.publicOnly(), RequestGuard.local());
+        Router router = new Router(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local());
         SystemRoutes.register(router);
         router.add(
                 "POST", "/echo", Access.PUBLIC, request -> Response.json(200, Map.of("bytes", request.body().length)));

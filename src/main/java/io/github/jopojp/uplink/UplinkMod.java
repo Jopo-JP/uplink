@@ -2,15 +2,15 @@ package io.github.jopojp.uplink;
 
 import io.github.jopojp.uplink.core.ServerKind;
 import io.github.jopojp.uplink.core.UplinkInfo;
-import io.github.jopojp.uplink.auth.AdminAccess;
+import io.github.jopojp.uplink.auth.WorldAccess;
 import io.github.jopojp.uplink.core.UplinkLifecycle;
 import io.github.jopojp.uplink.core.auth.Authenticator;
 import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
+import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.http.ApiRoutes;
 import io.github.jopojp.uplink.core.http.ApiServices;
-import io.github.jopojp.uplink.core.http.Authorizer;
 import io.github.jopojp.uplink.core.http.Router;
 import io.github.jopojp.uplink.core.http.WebServer;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
@@ -41,17 +41,17 @@ public final class UplinkMod {
         public void onStart(ServerKind kind) {
             LOGGER.info("{} starting on {} server", UplinkInfo.NAME, kind.name().toLowerCase(java.util.Locale.ROOT));
             tickStats = new TickStats();
-            adminAccess = AdminAccess.open(server);
             loadInstanceKey();
+            worldAccess = WorldAccess.open(server, Optional.ofNullable(instanceKey));
             startWebServer();
         }
 
         @Override
         public void onStop() {
             stopWebServer();
-            if (adminAccess != null) {
-                adminAccess.close();
-                adminAccess = null;
+            if (worldAccess != null) {
+                worldAccess.close();
+                worldAccess = null;
             }
             server = null;
             LOGGER.info("{} stopped", UplinkInfo.NAME);
@@ -60,7 +60,7 @@ public final class UplinkMod {
 
     private static volatile Path configDir;
     private static volatile MinecraftServer server;
-    private static volatile AdminAccess adminAccess;
+    private static volatile WorldAccess worldAccess;
     private static volatile InstanceKey instanceKey;
     /** Replaced on every server start, so a new singleplayer world starts with fresh numbers. */
     private static volatile TickStats tickStats = new TickStats();
@@ -86,9 +86,9 @@ public final class UplinkMod {
         LIFECYCLE.serverStopped();
     }
 
-    /** Admin grants and operator levels while a server runs. */
-    public static Optional<AdminAccess> adminAccess() {
-        return Optional.ofNullable(adminAccess);
+    /** Grants, operator levels and sessions of the running world. */
+    public static Optional<WorldAccess> worldAccess() {
+        return Optional.ofNullable(worldAccess);
     }
 
     /** Current tick statistics of the running (or last) server. */
@@ -104,7 +104,7 @@ public final class UplinkMod {
     /** Called on the server thread at the end of every server tick. */
     public static void onServerTickEnd() {
         tickStats.tickEnded();
-        AdminAccess access = adminAccess;
+        WorldAccess access = worldAccess;
         MinecraftServer current = server;
         if (access != null && current != null) {
             access.tick(current);
@@ -159,10 +159,15 @@ public final class UplinkMod {
             LOGGER.info("Web server disabled in the config");
             return;
         }
-        // Sessions come with #15; until then every request is anonymous.
-        Authorizer authorizer =
-                new RoleAuthorizer(Authenticator.none(), adminAccess.operators(), adminAccess.grants());
-        Router router = ApiRoutes.create(authorizer, web.requestGuard(), new ApiServices(tickStats));
+        RoleAuthorizer authorizer = worldAccess.authorizer();
+        Authenticator authenticator = worldAccess.sessions()
+                .<Authenticator>map(sessions -> new SessionAuthenticator(sessions, authorizer::isAdmin))
+                .orElse(Authenticator.none());
+        Router router = ApiRoutes.create(
+                authenticator,
+                authorizer,
+                web.requestGuard(),
+                new ApiServices(tickStats, worldAccess.sessions(), authorizer::isAdmin));
         try {
             webServer = WebServers.start(config, router);
             webServerUrl = "http://" + config.bind() + ":" + webServer.port();

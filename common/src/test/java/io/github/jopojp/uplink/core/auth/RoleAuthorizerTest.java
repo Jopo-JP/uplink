@@ -24,7 +24,11 @@ class RoleAuthorizerTest {
     private Principal principal;
 
     private RoleAuthorizer authorizer(AdminGrants grants) {
-        return new RoleAuthorizer(request -> Optional.ofNullable(principal), operators, grants);
+        return new RoleAuthorizer(operators, grants);
+    }
+
+    private Request request() {
+        return REQUEST.withPrincipal(Optional.ofNullable(principal));
     }
 
     private AdminGrants grants() {
@@ -35,9 +39,9 @@ class RoleAuthorizerTest {
     void anonymousOnlyReachesPublicRoutes() {
         RoleAuthorizer authorizer = authorizer(grants());
 
-        assertTrue(authorizer.permits(Access.PUBLIC, REQUEST));
-        assertFalse(authorizer.permits(Access.PLAYER, REQUEST));
-        assertFalse(authorizer.permits(Access.ADMIN, REQUEST));
+        assertTrue(authorizer.permits(Access.PUBLIC, request()));
+        assertFalse(authorizer.permits(Access.PLAYER, request()));
+        assertFalse(authorizer.permits(Access.ADMIN, request()));
     }
 
     @Test
@@ -45,8 +49,8 @@ class RoleAuthorizerTest {
         principal = new Principal(ALEX, "Alex");
         RoleAuthorizer authorizer = authorizer(grants());
 
-        assertTrue(authorizer.permits(Access.PLAYER, REQUEST));
-        assertFalse(authorizer.permits(Access.ADMIN, REQUEST));
+        assertTrue(authorizer.permits(Access.PLAYER, request()));
+        assertFalse(authorizer.permits(Access.ADMIN, request()));
     }
 
     @Test
@@ -54,7 +58,7 @@ class RoleAuthorizerTest {
         principal = new Principal(ALEX, "Alex");
         operators.update(Map.of(ALEX, 4));
 
-        assertFalse(authorizer(grants()).permits(Access.ADMIN, REQUEST));
+        assertFalse(authorizer(grants()).permits(Access.ADMIN, request()));
     }
 
     @Test
@@ -64,7 +68,7 @@ class RoleAuthorizerTest {
         AdminGrants grants = grants();
         grants.grant(ALEX, "Alex", "console", Instant.EPOCH);
 
-        assertFalse(authorizer(grants).permits(Access.ADMIN, REQUEST));
+        assertFalse(authorizer(grants).permits(Access.ADMIN, request()));
     }
 
     @Test
@@ -75,9 +79,9 @@ class RoleAuthorizerTest {
         grants.grant(ALEX, "Alex", "console", Instant.EPOCH);
         RoleAuthorizer authorizer = authorizer(grants);
 
-        assertTrue(authorizer.permits(Access.ADMIN, REQUEST));
+        assertTrue(authorizer.permits(Access.ADMIN, request()));
 
         operators.update(Map.of());
-        assertFalse(authorizer.permits(Access.ADMIN, REQUEST));
+        assertFalse(authorizer.permits(Access.ADMIN, request()));
     }
 }

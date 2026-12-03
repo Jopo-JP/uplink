@@ -87,6 +87,11 @@ final class ApiContract {
             responsePointer = ref.asString().substring(1);
         }
 
+        JsonNode documented = DOCUMENT.at(responsePointer + "/content");
+        if (documented.isMissingNode()) {
+            assertTrue(response.body().isEmpty(), method + " " + path + " " + status + ": expected no body");
+            return;
+        }
         String contentType = response.headers()
                 .firstValue("Content-Type")
                 .map(value -> value.split(";", 2)[0].strip())
