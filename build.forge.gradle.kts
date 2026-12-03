@@ -43,6 +43,9 @@ java {
 
 tasks {
     processResources {
+        // The web UI (see webBundle in stonecutter.gradle.kts).
+        dependsOn(":webBundle")
+        from(rootProject.layout.buildDirectory.dir("web-bundle"))
         val props = mapOf(
             "id" to sc.properties["mod.id"],
             "name" to sc.properties["mod.name"],
