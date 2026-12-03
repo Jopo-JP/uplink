@@ -97,7 +97,8 @@ public final class UplinkCommand {
                         }))
                 .then(AdminCommand.node())
                 .then(SessionsCommand.node())
-                .then(LinkCommand.node());
+                .then(LinkCommand.node())
+                .then(TokenCommand.node());
         dispatcher.register(root);
     }
 
