@@ -149,6 +149,34 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/server/jvm:
+    get:
+      operationId: getServerJvm
+      summary: Java runtime
+      description: Memory and CPU of the Java process the server runs in.
+      tags: [server]
+      x-uplink-access: player
+      responses:
+        "200":
+          description: Java runtime metrics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JvmStatus"
+              example:
+                javaVersion: 17.0.13+11
+                availableProcessors: 8
+                memory:
+                  usedBytes: 2147483648
+                  committedBytes: 4294967296
+                  maxBytes: 8589934592
+                cpu:
+                  process: 0.21
+                  system: 0.35
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/v1/server/tick:
     get:
       operationId: getServerTick
@@ -408,6 +436,45 @@ components:
           type: [number, "null"]
           minimum: 0
           description: Longest tick of this dimension in the last 10 seconds of active time, in milliseconds.
+      additionalProperties: false
+    JvmStatus:
+      type: object
+      required: [javaVersion, availableProcessors, memory, cpu]
+      properties:
+        javaVersion:
+          type: string
+        availableProcessors:
+          type: integer
+          minimum: 1
+        memory:
+          type: object
+          description: Heap memory in bytes. `max` is the configured limit (`-Xmx`).
+          required: [usedBytes, committedBytes, maxBytes]
+          properties:
+            usedBytes:
+              type: integer
+              minimum: 0
+            committedBytes:
+              type: integer
+              minimum: 0
+            maxBytes:
+              type: integer
+              minimum: 0
+          additionalProperties: false
+        cpu:
+          type: object
+          description: Share of all CPUs, 0 to 1. `null` when the Java runtime does not report it.
+          required: [process, system]
+          properties:
+            process:
+              type: [number, "null"]
+              minimum: 0
+              maximum: 1
+            system:
+              type: [number, "null"]
+              minimum: 0
+              maximum: 1
+          additionalProperties: false
       additionalProperties: false
     ServerInfo:
       type: object

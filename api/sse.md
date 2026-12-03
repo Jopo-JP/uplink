@@ -36,3 +36,4 @@ its events are described here.
 | `server.tick` | `TickStatus` | player | On connect and every second |
 | `server.players` | `PlayerList` | player | On connect and every 5 seconds |
 | `server.dimensions` | `DimensionList` | player | On connect and every 5 seconds |
+| `server.jvm` | `JvmStatus` | player | On connect and every 5 seconds |

@@ -1,5 +1,6 @@
 package io.github.jopojp.uplink.core.http;
 
+import io.github.jopojp.uplink.core.metrics.JvmStats;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.server.ServerFacts;
@@ -46,6 +47,11 @@ public final class ServerRoutes {
                 "/api/v1/server/dimensions",
                 Access.PLAYER,
                 request -> Response.json(200, dimensionList(services.world().get())));
+        router.add(
+                "GET",
+                "/api/v1/server/jvm",
+                Access.PLAYER,
+                request -> Response.json(200, jvmStatus(JvmStats.snapshot())));
         // Admins only: exact versions show which known vulnerabilities to try.
         router.add("GET", "/api/v1/server/mods", Access.ADMIN, request -> {
             List<Map<String, Object>> mods = services.facts().mods().stream()
@@ -64,6 +70,23 @@ public final class ServerRoutes {
                 "/api/v1/server/tick",
                 Access.PLAYER,
                 request -> Response.json(200, tickStatus(services.tickStats().snapshot())));
+    }
+
+    /** The {@code JvmStatus} body, shared by the endpoint and the {@code server.jvm} event. */
+    static Map<String, Object> jvmStatus(JvmStats.Snapshot jvm) {
+        Map<String, Object> memory = new LinkedHashMap<>();
+        memory.put("usedBytes", jvm.usedBytes());
+        memory.put("committedBytes", jvm.committedBytes());
+        memory.put("maxBytes", jvm.maxBytes());
+        Map<String, Object> cpu = new LinkedHashMap<>();
+        cpu.put("process", jvm.processCpuLoad() == null ? null : round(jvm.processCpuLoad()));
+        cpu.put("system", jvm.systemCpuLoad() == null ? null : round(jvm.systemCpuLoad()));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("javaVersion", jvm.javaVersion());
+        body.put("availableProcessors", jvm.availableProcessors());
+        body.put("memory", memory);
+        body.put("cpu", cpu);
+        return body;
     }
 
     /** The {@code PlayerList} body, shared by the endpoint and the {@code server.players} event. */
