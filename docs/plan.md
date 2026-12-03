@@ -26,15 +26,17 @@ before the first release. Automating the integrated-server checks: #49.
 **v0.1.0** is released on GitHub (M1 state, not on Modrinth/CurseForge).
 
 **M2 Vertical slice is in progress.** Done: config file `config/uplink.json` with schema version,
-migrations and per-setting fallback (#11, [docs/configuration.md](configuration.md)).
+migrations and per-setting fallback (#11, [docs/configuration.md](configuration.md)), instance key
+with HKDF-derived purpose keys, HMAC secret hashing and the key fingerprint check (#12). Until
+SQLite arrives in M4, credentials are stored in a small file store in `<world>/uplink/` behind a
+store interface (with #15).
 
 Open next steps, in order:
 
-1. [ ] Instance key, HMAC hashing and fingerprint invalidation (#12).
-2. [ ] OpenAPI skeleton and contract-test harness (#13).
-3. [ ] Measure TPS and MSPT (#14).
-4. [ ] Central default-deny authorization (#16), login by code and sessions (#15).
-5. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
+1. [ ] OpenAPI skeleton and contract-test harness (#13).
+2. [ ] Measure TPS and MSPT (#14).
+3. [ ] Central default-deny authorization (#16), login by code and sessions (#15).
+4. [ ] SSE endpoint with revocation (#17), minimal web page with live TPS (#18).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
