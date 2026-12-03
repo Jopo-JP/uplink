@@ -7,6 +7,8 @@ import io.github.jopojp.uplink.core.UplinkInfo;
 import io.github.jopojp.uplink.core.command.CommandAccess;
 import io.github.jopojp.uplink.core.command.CommandPermissions;
 import io.github.jopojp.uplink.core.command.CommandSender;
+import io.github.jopojp.uplink.core.metrics.TickSnapshot;
+import java.util.Locale;
 import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -38,7 +40,14 @@ public final class UplinkCommand {
                             String web = UplinkMod.webServerUrl()
                                     .map(url -> "listening on " + url)
                                     .orElse("not running");
+                            TickSnapshot tick = UplinkMod.tickSnapshot();
+                            String mspt = tick.msptMean10s() == null
+                                    ? "-"
+                                    : String.format(Locale.ROOT, "%.1f ms", tick.msptMean10s());
+                            String tps = String.format(
+                                    Locale.ROOT, "TPS %.1f (1m %.1f), MSPT %s", tick.tps10s(), tick.tps1m(), mspt);
                             context.getSource().sendSuccess(() -> Component.literal("Web server: " + web), false);
+                            context.getSource().sendSuccess(() -> Component.literal(tps), false);
                             return 1;
                         }));
         dispatcher.register(root);
