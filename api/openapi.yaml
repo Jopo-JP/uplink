@@ -11,7 +11,7 @@ info:
     - Errors use RFC 9457 problem details (`application/problem+json`).
     - Timestamps are UTC (RFC 3339), units are part of the field name or documented.
     - Every endpoint declares who may call it with `x-uplink-access`: `public`, `player` or
-      `admin`. Anything not public requires authentication (added in milestone M2). Contract tests
+      `admin`. Endpoints that API tokens may use also list `x-uplink-scopes` (e.g. `server:read`). Anything not public requires authentication (added in milestone M2). Contract tests
       check that the server's routes and this spec declare the same operations and access.
     - Live data uses Server-Sent Events; the event contract is in `api/sse.md`.
   license:
@@ -49,7 +49,11 @@ paths:
       summary: Server overview
       description: Versions, loader and uptime of the running server (or singleplayer world).
       tags: [server]
+      security:
+        - session: []
+        - apiToken: []
       x-uplink-access: player
+      x-uplink-scopes: [server:read]
       responses:
         "200":
           description: Server overview.
@@ -103,7 +107,11 @@ paths:
         Who is online, with ping. Other players are shown with name and ping only: no position,
         dimension, inventory or IP. Sampled once per second.
       tags: [server]
+      security:
+        - session: []
+        - apiToken: []
       x-uplink-access: player
+      x-uplink-scopes: [server:read]
       responses:
         "200":
           description: Online players.
@@ -130,7 +138,11 @@ paths:
         Loaded chunks, entities and tick duration per dimension. `tickMs*` is the wall-clock time
         of that dimension's own tick, not the whole server tick (MSPT). Sampled once per second.
       tags: [server]
+      security:
+        - session: []
+        - apiToken: []
       x-uplink-access: player
+      x-uplink-scopes: [server:read]
       responses:
         "200":
           description: Dimensions of the running server.
@@ -155,7 +167,11 @@ paths:
       summary: Java runtime
       description: Memory and CPU of the Java process the server runs in.
       tags: [server]
+      security:
+        - session: []
+        - apiToken: []
       x-uplink-access: player
+      x-uplink-scopes: [server:read]
       responses:
         "200":
           description: Java runtime metrics.
@@ -186,7 +202,11 @@ paths:
         TPS above the target rate, which happens while the server catches up after lag, is
         reported as the target rate.
       tags: [server]
+      security:
+        - session: []
+        - apiToken: []
       x-uplink-access: player
+      x-uplink-scopes: [server:read]
       responses:
         "200":
           description: Current tick statistics.
@@ -291,7 +311,11 @@ paths:
         is checked again before every event; after logout, expiry or a lost role the server
         closes the stream. At most 4 streams per player and 64 in total.
       tags: [events]
+      security:
+        - session: []
+        - apiToken: []
       x-uplink-access: player
+      x-uplink-scopes: [server:read]
       responses:
         "200":
           description: The event stream.
@@ -359,6 +383,13 @@ tags:
     description: Minecraft server performance.
 components:
   securitySchemes:
+    apiToken:
+      type: http
+      scheme: bearer
+      description: |
+        API token for scripts and monitoring: `Authorization: Bearer uplink_<id>_<secret>`. Created
+        in game with `/uplink token create <name> [scopes]` and shown once. A token only reaches
+        operations that list its scope in `x-uplink-scopes`; it never counts as a player.
     session:
       type: apiKey
       in: cookie

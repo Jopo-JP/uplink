@@ -95,6 +95,10 @@ class ApiContractTest {
                     operation.access().equals("public"),
                     ApiContract.documentedAsAnonymous(operation),
                     operation + ": only public operations may have `security: []`");
+            assertEquals(
+                    operation.scope() != null,
+                    ApiContract.acceptsTokens(operation),
+                    operation + ": operations with x-uplink-scopes, and only those, list apiToken in security");
         }
     }
 
@@ -102,7 +106,7 @@ class ApiContractTest {
     void routesAndSpecDescribeTheSameOperationsAndAccess() {
         Set<ApiContract.Operation> fromRouter = router.routes().stream()
                 .map(route -> new ApiContract.Operation(
-                        route.method(), route.path(), route.access().name().toLowerCase(Locale.ROOT)))
+                        route.method(), route.path(), route.access().name().toLowerCase(Locale.ROOT), route.scope()))
                 .collect(Collectors.toSet());
 
         assertEquals(Set.copyOf(ApiContract.operations()), fromRouter);

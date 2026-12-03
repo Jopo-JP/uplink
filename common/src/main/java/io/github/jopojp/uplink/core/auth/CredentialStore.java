@@ -18,23 +18,26 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Sessions of one world ({@code <world>/uplink/sessions.json}): only HMAC hashes of session IDs,
- * plus the fingerprint of the instance key they were made with. Writes run on the given executor.
+ * Credentials of one world ({@code <world>/uplink/credentials.json}): browser sessions and API
+ * tokens, only as HMAC hashes, plus the fingerprint of the instance key they were made with. A
+ * changed key deletes both at once. Writes run on the given executor.
  *
  * <p>Until SQLite arrives (M4) this small file is the credential store.
  */
-public final class SessionStore implements CredentialKeyCheck.Store {
-    private static final Logger LOGGER = LoggerFactory.getLogger(SessionStore.class);
+public final class CredentialStore implements CredentialKeyCheck.Store {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CredentialStore.class);
     private static final Gson GSON = new GsonBuilder()
             .setPrettyPrinting()
             .disableHtmlEscaping()
@@ -59,24 +62,62 @@ public final class SessionStore implements CredentialKeyCheck.Store {
         }
     }
 
+    /**
+     * One API token. {@code id} is public (shown in lists, used to revoke); {@code hash} is the HMAC
+     * of the whole token, never the token itself.
+     *
+     * @param expiresAt null for a token that does not expire
+     * @param lastUsedAt null until first use
+     */
+    public record Token(
+            String id,
+            String hash,
+            String name,
+            Set<String> scopes,
+            String createdBy,
+            Instant createdAt,
+            Instant expiresAt,
+            Instant lastUsedAt) {
+        public Token {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(hash, "hash");
+            Objects.requireNonNull(name, "name");
+            scopes = Set.copyOf(scopes);
+            Objects.requireNonNull(createdBy, "createdBy");
+            Objects.requireNonNull(createdAt, "createdAt");
+        }
+
+        Token usedAt(Instant time) {
+            return new Token(id, hash, name, scopes, createdBy, createdAt, expiresAt, time);
+        }
+    }
+
     private final Path file;
     private final Executor writer;
     private final Map<String, Entry> sessions;
+    private final Map<String, Token> tokens;
     private final List<String> problems;
     private String fingerprint;
 
-    private SessionStore(
-            Path file, Executor writer, Map<String, Entry> sessions, String fingerprint, List<String> problems) {
+    private CredentialStore(
+            Path file,
+            Executor writer,
+            Map<String, Entry> sessions,
+            Map<String, Token> tokens,
+            String fingerprint,
+            List<String> problems) {
         this.file = file;
         this.writer = writer;
         this.sessions = sessions;
+        this.tokens = tokens;
         this.fingerprint = fingerprint;
         this.problems = List.copyOf(problems);
     }
 
     /** Reads the sessions. An unreadable file starts empty without a fingerprint. */
-    public static SessionStore load(Path file, Executor writer) {
+    public static CredentialStore load(Path file, Executor writer) {
         Map<String, Entry> sessions = new LinkedHashMap<>();
+        Map<String, Token> tokens = new LinkedHashMap<>();
         List<String> problems = new ArrayList<>();
         String fingerprint = null;
         if (Files.exists(file)) {
@@ -102,13 +143,34 @@ public final class SessionStore implements CredentialKeyCheck.Store {
                         problems.add("Skipping invalid session entry: " + e.getMessage());
                     }
                 }
+                JsonArray storedTokens = json.getAsJsonArray("tokens");
+                for (JsonElement element : storedTokens == null ? new JsonArray() : storedTokens) {
+                    try {
+                        JsonObject entry = element.getAsJsonObject();
+                        Set<String> scopes = new LinkedHashSet<>();
+                        entry.getAsJsonArray("scopes").forEach(scope -> scopes.add(scope.getAsString()));
+                        Token token = new Token(
+                                entry.get("id").getAsString(),
+                                entry.get("hash").getAsString(),
+                                entry.get("name").getAsString(),
+                                scopes,
+                                entry.get("createdBy").getAsString(),
+                                Instant.parse(entry.get("createdAt").getAsString()),
+                                instantOrNull(entry.get("expiresAt")),
+                                instantOrNull(entry.get("lastUsedAt")));
+                        tokens.put(token.id(), token);
+                    } catch (RuntimeException e) {
+                        problems.add("Skipping invalid token entry: " + e.getMessage());
+                    }
+                }
             } catch (IOException | RuntimeException e) {
                 sessions.clear();
+                tokens.clear();
                 fingerprint = null;
-                problems.add("Cannot read " + file + ", starting without sessions: " + e.getMessage());
+                problems.add("Cannot read " + file + ", starting without sessions and tokens: " + e.getMessage());
             }
         }
-        return new SessionStore(file, writer, sessions, fingerprint, problems);
+        return new CredentialStore(file, writer, sessions, tokens, fingerprint, problems);
     }
 
     /** Problems found while loading, for the log. */
@@ -124,12 +186,48 @@ public final class SessionStore implements CredentialKeyCheck.Store {
     @Override
     public synchronized void replaceKeyFingerprint(String newFingerprint) {
         sessions.clear();
+        tokens.clear();
         fingerprint = newFingerprint;
         save();
     }
 
     public synchronized boolean isEmpty() {
-        return sessions.isEmpty();
+        return sessions.isEmpty() && tokens.isEmpty();
+    }
+
+    synchronized Optional<Token> token(String id) {
+        return Optional.ofNullable(tokens.get(id));
+    }
+
+    synchronized List<Token> tokens() {
+        return List.copyOf(tokens.values());
+    }
+
+    synchronized void putToken(Token token) {
+        tokens.put(token.id(), token);
+        save();
+    }
+
+    synchronized boolean removeToken(String id) {
+        if (tokens.remove(id) == null) {
+            return false;
+        }
+        save();
+        return true;
+    }
+
+    /** Records a use; written at most every few minutes per token. */
+    synchronized void touchToken(String id, Instant now) {
+        Token token = tokens.get(id);
+        if (token == null) {
+            return;
+        }
+        boolean write = token.lastUsedAt() == null
+                || Duration.between(token.lastUsedAt(), now).compareTo(TOUCH_WRITE_INTERVAL) >= 0;
+        tokens.put(id, token.usedAt(now));
+        if (write) {
+            save();
+        }
     }
 
     synchronized Optional<Entry> get(String hash) {
@@ -200,8 +298,32 @@ public final class SessionStore implements CredentialKeyCheck.Store {
             array.add(object);
         }
         json.add("sessions", array);
+        JsonArray tokenArray = new JsonArray();
+        for (Token token : tokens.values()) {
+            JsonObject object = new JsonObject();
+            object.addProperty("id", token.id());
+            object.addProperty("hash", token.hash());
+            object.addProperty("name", token.name());
+            JsonArray scopes = new JsonArray();
+            token.scopes().stream().sorted().forEach(scopes::add);
+            object.add("scopes", scopes);
+            object.addProperty("createdBy", token.createdBy());
+            object.addProperty("createdAt", token.createdAt().toString());
+            object.addProperty(
+                    "expiresAt",
+                    token.expiresAt() == null ? null : token.expiresAt().toString());
+            object.addProperty(
+                    "lastUsedAt",
+                    token.lastUsedAt() == null ? null : token.lastUsedAt().toString());
+            tokenArray.add(object);
+        }
+        json.add("tokens", tokenArray);
         String content = GSON.toJson(json) + "\n";
         writer.execute(() -> write(content));
+    }
+
+    private static Instant instantOrNull(JsonElement element) {
+        return element == null || element.isJsonNull() ? null : Instant.parse(element.getAsString());
     }
 
     private void write(String content) {

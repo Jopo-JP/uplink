@@ -31,8 +31,23 @@ final class ApiContract {
     private static final JsonNode DOCUMENT = read();
     private static final SchemaRegistry REGISTRY = SchemaRegistry.withDialect(Dialects.getOpenApi31());
 
-    /** An operation in the spec, with its {@code x-uplink-access} value (null if missing). */
-    record Operation(String method, String path, String access) {}
+    /**
+     * An operation in the spec, with its {@code x-uplink-access} value (null if missing) and the
+     * single scope in {@code x-uplink-scopes} (null if none).
+     */
+    record Operation(String method, String path, String access, String scope) {}
+
+    /** Whether the operation accepts API tokens ({@code apiToken} in its security). */
+    static boolean acceptsTokens(Operation operation) {
+        JsonNode security = DOCUMENT.at(
+                "/paths/" + escape(operation.path()) + "/" + operation.method().toLowerCase(Locale.ROOT) + "/security");
+        for (JsonNode requirement : security) {
+            if (requirement.has("apiToken")) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** Whether the operation is documented without authentication ({@code security: []}). */
     static boolean documentedAsAnonymous(Operation operation) {
@@ -61,10 +76,14 @@ final class ApiContract {
             for (Map.Entry<String, JsonNode> operation : path.getValue().properties()) {
                 if (METHODS.contains(operation.getKey())) {
                     JsonNode access = operation.getValue().get("x-uplink-access");
+                    JsonNode scopes = operation.getValue().get("x-uplink-scopes");
                     result.add(new Operation(
                             operation.getKey().toUpperCase(Locale.ROOT),
                             path.getKey(),
-                            access == null ? null : access.asString()));
+                            access == null ? null : access.asString(),
+                            scopes == null || scopes.isEmpty()
+                                    ? null
+                                    : scopes.get(0).asString()));
                 }
             }
         }

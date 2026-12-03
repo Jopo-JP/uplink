@@ -19,10 +19,19 @@ import org.slf4j.LoggerFactory;
 public final class Router {
     private static final Logger LOGGER = LoggerFactory.getLogger(Router.class);
 
-    private record Route(Access access, Handler handler) {}
+    /** @param scope API token scope that also grants access, or null if tokens cannot use it */
+    private record Route(Access access, String scope, Handler handler) {}
 
-    /** A registered route, for contract tests and docs. */
-    public record RouteInfo(String method, String path, Access access) {}
+    /**
+     * A registered route, for contract tests and docs.
+     *
+     * @param scope API token scope that also grants access, or null
+     */
+    public record RouteInfo(String method, String path, Access access, String scope) {
+        public RouteInfo(String method, String path, Access access) {
+            this(method, path, access, null);
+        }
+    }
 
     private final Authenticator authenticator;
     private final Authorizer authorizer;
@@ -43,12 +52,20 @@ public final class Router {
     }
 
     public synchronized Router add(String method, String path, Access access, Handler handler) {
+        return add(method, path, access, null, handler);
+    }
+
+    /**
+     * @param scope an API token with this scope may also call the route (e.g. {@code server:read});
+     *     null when only the declared {@link Access} applies
+     */
+    public synchronized Router add(String method, String path, Access access, String scope, Handler handler) {
         Objects.requireNonNull(method, "method");
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(access, "access");
         Objects.requireNonNull(handler, "handler");
         Map<String, Route> byMethod = routes.computeIfAbsent(path, p -> new LinkedHashMap<>());
-        if (byMethod.putIfAbsent(method, new Route(access, handler)) != null) {
+        if (byMethod.putIfAbsent(method, new Route(access, scope, handler)) != null) {
             throw new IllegalStateException("Route already registered: " + method + " " + path);
         }
         return this;
@@ -57,8 +74,8 @@ public final class Router {
     /** All routes in registration order. */
     public synchronized List<RouteInfo> routes() {
         List<RouteInfo> result = new ArrayList<>();
-        routes.forEach((path, byMethod) ->
-                byMethod.forEach((method, route) -> result.add(new RouteInfo(method, path, route.access()))));
+        routes.forEach((path, byMethod) -> byMethod.forEach(
+                (method, route) -> result.add(new RouteInfo(method, path, route.access(), route.scope()))));
         return List.copyOf(result);
     }
 
@@ -69,8 +86,20 @@ public final class Router {
         }
         Request guarded = incoming.withClient(checked.client());
         Authentication authentication = authenticator.authenticate(guarded);
-        Request authenticated = guarded.withPrincipal(authentication.principal());
+        Request authenticated = guarded.withAuthentication(authentication);
         return route(authenticated, guarded).withCookies(authentication.cookies());
+    }
+
+    /**
+     * The central check: the route's role via the {@link Authorizer}, or an API token holding the
+     * route's scope. A token never counts as a player, so routes without a scope reject tokens.
+     */
+    private boolean permits(Route route, Request request) {
+        boolean tokenAllowed = route.scope() != null
+                && request.token()
+                        .map(token -> token.scopes().contains(route.scope()))
+                        .orElse(false);
+        return tokenAllowed || authorizer.permits(route.access(), request);
     }
 
     private Response route(Request routed, Request guarded) {
@@ -89,12 +118,11 @@ public final class Router {
             return Response.problem(405, "Method Not Allowed")
                     .withHeader("Allow", String.join(", ", byMethod.keySet()));
         }
-        if (!authorizer.permits(route.access(), request)) {
+        if (!permits(route, request)) {
             return Response.problem(401, "Unauthorized");
         }
-        Access access = route.access();
         request = request.withAuthorizationCheck(
-                () -> authorizer.permits(access, guarded.withPrincipal(authenticator.recheck(guarded))));
+                () -> permits(route, guarded.withAuthentication(authenticator.recheck(guarded))));
         try {
             return route.handler().handle(request);
         } catch (Exception e) {

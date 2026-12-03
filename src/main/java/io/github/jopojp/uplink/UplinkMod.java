@@ -5,6 +5,7 @@ import io.github.jopojp.uplink.core.UplinkInfo;
 import io.github.jopojp.uplink.auth.WorldAccess;
 import io.github.jopojp.uplink.core.UplinkLifecycle;
 import io.github.jopojp.uplink.core.auth.Authenticator;
+import io.github.jopojp.uplink.core.auth.BearerAuthenticator;
 import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
 import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
@@ -222,9 +223,13 @@ public final class UplinkMod {
             return;
         }
         RoleAuthorizer authorizer = worldAccess.authorizer();
-        Authenticator authenticator = worldAccess.sessions()
+        Authenticator sessionAuthenticator = worldAccess.sessions()
                 .<Authenticator>map(sessions -> new SessionAuthenticator(sessions, authorizer::isAdmin))
                 .orElse(Authenticator.none());
+        // API tokens (Authorization: Bearer) first, browser sessions otherwise.
+        Authenticator authenticator = worldAccess.tokens()
+                .<Authenticator>map(tokens -> new BearerAuthenticator(tokens, sessionAuthenticator))
+                .orElse(sessionAuthenticator);
         WebUi webUi = WebUi.bundled();
         if (webUi.isEmpty()) {
             LOGGER.warn("This Uplink jar was built without the web UI; only the API is available");

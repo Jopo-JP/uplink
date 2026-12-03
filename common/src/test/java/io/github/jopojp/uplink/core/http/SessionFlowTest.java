@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.jopojp.uplink.core.auth.AdminGrants;
+import io.github.jopojp.uplink.core.auth.ApiTokens;
+import io.github.jopojp.uplink.core.auth.BearerAuthenticator;
+import io.github.jopojp.uplink.core.auth.CredentialStore;
 import io.github.jopojp.uplink.core.auth.LoginChallenges;
 import io.github.jopojp.uplink.core.auth.OperatorLevels;
 import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
+import io.github.jopojp.uplink.core.auth.Scopes;
 import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
-import io.github.jopojp.uplink.core.auth.SessionStore;
 import io.github.jopojp.uplink.core.auth.Sessions;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.security.InstanceKey;
@@ -24,6 +27,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +49,7 @@ class SessionFlowTest {
     private final LoginChallenges login = new LoginChallenges(Clock.systemUTC());
     private final TickStats ticks = new TickStats();
     private EventHub events;
+    private ApiTokens tokens;
     private WebServer server;
 
     @BeforeEach
@@ -52,11 +57,13 @@ class SessionFlowTest {
         events = new EventHub();
         LiveEvents.start(events, ticks, TestFacts.world());
         grants = AdminGrants.load(dir.resolve("admins.json"), Runnable::run);
-        SessionStore store = SessionStore.load(dir.resolve("sessions.json"), Runnable::run);
-        sessions = new Sessions(store, new SecretHasher(InstanceKey.generate(), KeyPurpose.SESSION), Clock.systemUTC());
+        CredentialStore store = CredentialStore.load(dir.resolve("credentials.json"), Runnable::run);
+        InstanceKey key = InstanceKey.generate();
+        sessions = new Sessions(store, new SecretHasher(key, KeyPurpose.SESSION), Clock.systemUTC());
+        tokens = new ApiTokens(store, new SecretHasher(key, KeyPurpose.API_TOKEN), Clock.systemUTC());
         RoleAuthorizer authorizer = new RoleAuthorizer(operators, grants);
         Router router = ApiRoutes.create(
-                new SessionAuthenticator(sessions, authorizer::isAdmin),
+                new BearerAuthenticator(tokens, new SessionAuthenticator(sessions, authorizer::isAdmin)),
                 authorizer,
                 RequestGuard.local(),
                 new ApiServices(
@@ -230,5 +237,48 @@ class SessionFlowTest {
     @Test
     void anonymousEventStreamIsRejected() throws Exception {
         assertEquals(401, send("GET", "/api/v1/events", null).statusCode());
+    }
+
+    private HttpResponse<String> withToken(String path, String token) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
+                .header("Authorization", "Bearer " + token)
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void apiTokensReachOnlyRoutesWithTheirScope() throws Exception {
+        String token = tokens.create("grafana", Set.of(Scopes.SERVER_READ), "Alex", Optional.empty())
+                .token();
+
+        assertEquals(200, withToken("/api/v1/server/tick", token).statusCode());
+        assertEquals(200, withToken("/api/v1/server/players", token).statusCode());
+        assertEquals(401, withToken("/api/v1/session", token).statusCode(), "a token is not a player");
+        assertEquals(401, withToken("/api/v1/server/mods", token).statusCode(), "admin routes have no scope");
+        assertEquals(401, withToken("/api/v1/server/tick", token + "x").statusCode());
+        assertEquals(
+                401,
+                send("GET", "/api/v1/server/tick?access_token=" + token, null).statusCode(),
+                "tokens only count in the Authorization header");
+    }
+
+    @Test
+    void revokingATokenClosesItsEventStream() throws Exception {
+        ApiTokens.Created created = tokens.create("stream", Set.of(Scopes.SERVER_READ), "Alex", Optional.empty());
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/api/v1/events"))
+                .header("Authorization", "Bearer " + created.token())
+                .build();
+        HttpResponse<java.io.InputStream> stream = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        assertEquals(200, stream.statusCode());
+        java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(stream.body(), java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("retry: 5000", reader.readLine());
+
+        tokens.revoke(created.info().id());
+
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while (reader.readLine() != null) {
+            assertTrue(System.nanoTime() < deadline, "stream was not closed after the token was revoked");
+        }
     }
 }
