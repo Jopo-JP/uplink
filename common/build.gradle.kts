@@ -54,3 +54,12 @@ spotless {
         ktlint("1.8.0")
     }
 }
+
+// Uplink's real API with simulated server data, for web development and the Playwright tests:
+// `./gradlew :common:devServer` (see DevApiServer).
+tasks.register<JavaExec>("devServer") {
+    group = "application"
+    description = "Runs Uplink's API with simulated server data on :25585 (control port :25586)."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "io.github.jopojp.uplink.dev.DevApiServer"
+}
