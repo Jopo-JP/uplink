@@ -23,6 +23,7 @@ public final class ApiRoutes {
         SessionRoutes.register(router, services);
         LoginRoutes.register(router, services);
         EventRoutes.register(router, services);
+        TokenRoutes.register(router, services);
         return router;
     }
 }

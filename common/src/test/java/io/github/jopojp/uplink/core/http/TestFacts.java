@@ -1,10 +1,22 @@
 package io.github.jopojp.uplink.core.http;
 
+import io.github.jopojp.uplink.core.auth.ApiTokens;
+import io.github.jopojp.uplink.core.auth.CredentialStore;
+import io.github.jopojp.uplink.core.auth.Scopes;
+import io.github.jopojp.uplink.core.security.InstanceKey;
+import io.github.jopojp.uplink.core.security.KeyPurpose;
+import io.github.jopojp.uplink.core.security.SecretHasher;
 import io.github.jopojp.uplink.core.server.ServerFacts;
 import io.github.jopojp.uplink.core.server.WorldSnapshot;
 import io.github.jopojp.uplink.core.server.WorldState;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 final class TestFacts {
@@ -31,6 +43,20 @@ final class TestFacts {
                         new WorldSnapshot.Dimension("minecraft:overworld", 441, 312, 6.2, 14.8),
                         new WorldSnapshot.Dimension("minecraft:the_end", 0, 0, null, null))));
         return world;
+    }
+
+    /** API tokens in a temporary credential store, with one token. */
+    static ApiTokens tokens() {
+        try {
+            CredentialStore store = CredentialStore.load(
+                    Files.createTempDirectory("uplink-tokens").resolve("credentials.json"), Runnable::run);
+            ApiTokens tokens = new ApiTokens(
+                    store, new SecretHasher(InstanceKey.generate(), KeyPurpose.API_TOKEN), Clock.systemUTC());
+            tokens.create("grafana", Set.of(Scopes.SERVER_READ), "Alex", Optional.empty());
+            return tokens;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private TestFacts() {}

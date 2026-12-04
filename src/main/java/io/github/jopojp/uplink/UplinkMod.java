@@ -246,6 +246,7 @@ public final class UplinkMod {
                         worldSampler.state(),
                         worldAccess.sessions(),
                         worldAccess.login(),
+                        worldAccess.tokens(),
                         authorizer::isAdmin,
                         hub),
                 webUi);

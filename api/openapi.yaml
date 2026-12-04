@@ -334,6 +334,84 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/tokens:
+    get:
+      operationId: listTokens
+      summary: API tokens
+      description: All API tokens of this world, oldest first. Never contains the tokens themselves.
+      tags: [tokens]
+      x-uplink-access: admin
+      responses:
+        "200":
+          description: API tokens.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createToken
+      summary: Create an API token
+      description: |
+        Creates a token and returns it **once**; only its HMAC is stored. Needs the `Origin` and
+        `X-Uplink-CSRF: 1` headers like every change.
+      tags: [tokens]
+      x-uplink-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRequest"
+            example:
+              name: grafana
+              scopes: [server:read]
+              expiresInDays: 365
+      responses:
+        "201":
+          description: Created. `token` is shown only in this response.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedToken"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/v1/tokens/{id}:
+    delete:
+      operationId: revokeToken
+      summary: Revoke an API token
+      description: |
+        Revokes the token at once; open event streams that use it close within a second. Needs
+        the `Origin` and `X-Uplink-CSRF: 1` headers.
+      tags: [tokens]
+      x-uplink-access: admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The token's public id (8 characters).
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Revoked.
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/v1/session:
     get:
       operationId: getSession
@@ -373,6 +451,8 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 tags:
+  - name: tokens
+    description: API tokens for scripts and monitoring (admins).
   - name: events
     description: Live updates via Server-Sent Events.
   - name: session
@@ -618,6 +698,71 @@ components:
         expiresAt:
           type: string
           format: date-time
+      additionalProperties: false
+    TokenInfo:
+      type: object
+      required: [id, name, scopes, createdBy, createdAt, expiresAt, lastUsedAt]
+      properties:
+        id:
+          type: string
+          description: Public id, also part of the token.
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [server:read]
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: [string, "null"]
+          format: date-time
+        lastUsedAt:
+          type: [string, "null"]
+          format: date-time
+          description: Accurate to a few minutes.
+      additionalProperties: false
+    TokenList:
+      type: object
+      required: [tokens]
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/TokenInfo"
+      additionalProperties: false
+    TokenRequest:
+      type: object
+      required: [name, scopes]
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9 ._-]{1,40}$"
+        scopes:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [server:read]
+        expiresInDays:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 3650
+          description: Omit or `null` for a token that does not expire.
+      additionalProperties: false
+    CreatedToken:
+      type: object
+      required: [token, info]
+      properties:
+        token:
+          type: string
+          description: The token. Shown only in this response; store it somewhere safe.
+        info:
+          $ref: "#/components/schemas/TokenInfo"
       additionalProperties: false
     SessionInfo:
       type: object
