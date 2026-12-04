@@ -412,6 +412,54 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/me/settings:
+    get:
+      operationId: getMySettings
+      summary: Personal settings
+      description: The calling player's own settings, stored per player in the world. Defaults until changed.
+      tags: [session]
+      x-uplink-access: player
+      responses:
+        "200":
+          description: Personal settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalSettings"
+              example:
+                theme: system
+                startPage: overview
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: putMySettings
+      summary: Change personal settings
+      description: |
+        Replaces the calling player's settings; only affects this player. Needs the `Origin` and
+        `X-Uplink-CSRF: 1` headers.
+      tags: [session]
+      x-uplink-access: player
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonalSettings"
+      responses:
+        "200":
+          description: The stored settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalSettings"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/v1/session:
     get:
       operationId: getSession
@@ -763,6 +811,19 @@ components:
           description: The token. Shown only in this response; store it somewhere safe.
         info:
           $ref: "#/components/schemas/TokenInfo"
+      additionalProperties: false
+    PersonalSettings:
+      type: object
+      required: [theme, startPage]
+      properties:
+        theme:
+          type: string
+          enum: [system, light, dark]
+          description: "`system` follows the device's light or dark mode."
+        startPage:
+          type: string
+          enum: [overview, players, dimensions, server]
+          description: Page shown after opening Uplink.
       additionalProperties: false
     SessionInfo:
       type: object

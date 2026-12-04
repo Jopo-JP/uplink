@@ -54,7 +54,8 @@ class ApiContractTest {
                 Optional.empty(),
                 Optional.of(TestFacts.tokens()),
                 principal -> false,
-                events);
+                events,
+                TestFacts.settings());
         router = ApiRoutes.create(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local(), services);
         anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
         authorized = WebServers.start(
