@@ -128,5 +128,29 @@
     "modId": "ID",
     "modVersion": "Version",
     "modsAdminOnly": "Only admins see the mod list: exact versions tell attackers which known vulnerabilities to try."
+  },
+  "tokens": {
+    "title": "API tokens",
+    "explain": "Tokens let scripts and monitoring read server data (scope server:read): overview, tick, players, dimensions, Java and the event stream. They never count as a player and cannot change anything.",
+    "none": "No API tokens yet.",
+    "name": "Name",
+    "id": "ID",
+    "createdBy": "Created by",
+    "lastUsed": "Last used",
+    "never": "Never",
+    "expires": "Expires",
+    "noExpiry": "Never",
+    "days_one": "In {{count}} day",
+    "days_other": "In {{count}} days",
+    "actions": "Actions",
+    "revoke": "Revoke",
+    "confirmRevoke": "Click again to revoke",
+    "create": "Create token",
+    "scopeHint": "Scope: server:read",
+    "createFailed": "Could not create the token. Check the name (letters, digits, spaces, . _ -).",
+    "shownOnce": "Token “{{name}}”, shown only now. Copy it and store it somewhere safe.",
+    "copy": "Copy token",
+    "done": "Done",
+    "usage": "Send it as the header Authorization: Bearer <token>."
   }
 }
