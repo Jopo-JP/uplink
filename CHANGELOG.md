@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.4.0](https://github.com/Jopo-JP/uplink/compare/v0.3.0...v0.4.0) (2026-12-04)
+
+
+### Features
+
+* **api:** serve the history on the runtime axis ([21ee700](https://github.com/Jopo-JP/uplink/commit/21ee700548d6e0f758eaced1d876c485557138f4))
+* **common:** add the history database with a writer thread ([216d5f0](https://github.com/Jopo-JP/uplink/commit/216d5f0f67509b88b33d30e87c3707f664b9885c))
+* **common:** add the history storage budget setting ([977e1dd](https://github.com/Jopo-JP/uplink/commit/977e1dd09335ee6aba7defb7d812648f0595705f))
+* **common:** add the history.enabled setting ([317be05](https://github.com/Jopo-JP/uplink/commit/317be0509a49d88f1c95edd1e8f795a07f9fc64c))
+* **common:** add the metric model with mergeable aggregates ([f56d14d](https://github.com/Jopo-JP/uplink/commit/f56d14ddf5b8f1b2f9dda914b40f77292be0309c))
+* **common:** back up the history with SQLite's online backup ([97d2e6e](https://github.com/Jopo-JP/uplink/commit/97d2e6e2c2ece47895934932aa287039edb60944))
+* **common:** decode query parameters of requests ([da50e90](https://github.com/Jopo-JP/uplink/commit/da50e90faacaca073501b52972a7ff0819de21a2))
+* **common:** query the history by series, range and resolution ([4057f93](https://github.com/Jopo-JP/uplink/commit/4057f93cea6d8f5efc1af230830178db546c4ffc))
+* **common:** read the tick durations since the last sample ([a518627](https://github.com/Jopo-JP/uplink/commit/a51862767c0e2b64cd69d63874dbf29d9a0965c1))
+* **common:** record metrics in tiers on the runtime axis ([7be85e4](https://github.com/Jopo-JP/uplink/commit/7be85e4607f1f5b5c8bea7b99aa2b299771f9bb9))
+* **common:** sample the live measurements once per active second ([111631e](https://github.com/Jopo-JP/uplink/commit/111631eabe9a86e6313b9adc0d55261175b71436))
+* keep the history within its storage budget ([6facb82](https://github.com/Jopo-JP/uplink/commit/6facb82a647b6bf09097ed1ee53d0bd0869dc922))
+* **mod:** add /uplink history backup ([eb7cdd7](https://github.com/Jopo-JP/uplink/commit/eb7cdd79b1b6c6a42c78e034d4239618d7ffcc4f))
+* **mod:** open the history database with the server ([4c887df](https://github.com/Jopo-JP/uplink/commit/4c887dfa8e7dc4093d749a5f023f42b42d5f15ef))
+* **mod:** record the history while the server runs ([0d01c56](https://github.com/Jopo-JP/uplink/commit/0d01c56e5ef8ee8a3a4926bf5cb3ddfcc5f3461d))
+
+
+### Bug Fixes
+
+* **common:** fall back to coarser tiers where fine buckets are gone ([2b8f4fb](https://github.com/Jopo-JP/uplink/commit/2b8f4fb4c217573871953197d56389be8927a060))
+
+
+### Documentation
+
+* describe history backups and close M4 ([e52ea56](https://github.com/Jopo-JP/uplink/commit/e52ea56b5d3c9d0833cbbe9ee723c62b7d45ccc8))
+
 ## [0.3.0](https://github.com/Jopo-JP/uplink/compare/v0.2.0...v0.3.0) (2026-12-04)
 
 
