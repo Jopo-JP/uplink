@@ -10,9 +10,9 @@
 # container the web UI (index.html with CSP), GET /api/v1/health, that /api/v1/server/tick and
 # /api/v1/events need a login, that an unknown Host header is rejected and that a login challenge
 # can be created and polled; admin grant/revoke and world/uplink/admins.json; the credential
-# store's key fingerprint, /uplink sessions revoke and API token rules; the history database; the default
-# config/uplink.json; the instance key (mode 600, never logged). Then stops the server and checks
-# the shutdown log.
+# store's key fingerprint, /uplink sessions revoke and API token rules; the history database; the
+# default config/uplink.json; the instance key (mode 600, never logged). Then stops the server and
+# checks the shutdown log and the recorded history samples (needs sqlite3 on the host).
 # Loader and dependency versions come from stonecutter.properties.toml.
 set -euo pipefail
 
@@ -54,6 +54,8 @@ case "$loader" in
   *) echo "unknown loader: $loader" >&2; exit 2 ;;
 esac
 
+command -v sqlite3 >/dev/null || { echo "sqlite3 is required" >&2; exit 2; }
+
 fail() {
   echo "::error::$target: $1"
   docker logs "$name" 2>&1 | tail -n 150 || true
@@ -85,7 +87,8 @@ status=$(rcon uplink status)
 echo "/uplink status -> $status"
 [[ "$status" == *"Web server: listening on http://127.0.0.1:25580"* ]] || fail "/uplink status returned: $status"
 [[ "$status" =~ Server:\ $loader\ [0-9][^,]*,\ [0-9]+\ mods ]] || fail "/uplink status shows no loader version: $status"
-[[ "$status" == *"History: recording (schema 1, 0 writes dropped)"* ]] || fail "/uplink status shows no history: $status"
+[[ "$status" =~ History:\ recording\ \(schema\ 2,\ [0-9]+\ s\ recorded,\ 0\ writes\ dropped\) ]] ||
+  fail "/uplink status shows no history: $status"
 [[ "$status" =~ JVM:\ [0-9]+\.[0-9]\ /\ [0-9]+\.[0-9]\ GiB ]] || fail "/uplink status shows no JVM memory: $status"
 [[ "$status" =~ Players:\ 0/20 ]] || fail "/uplink status shows no player count: $status"
 [[ "$status" =~ minecraft:overworld:\ [1-9][0-9]*\ chunks,\ [0-9]+\ entities,\ tick\ [0-9]+\.[0-9]\ ms ]] ||
@@ -183,5 +186,19 @@ fi
 if grep -nE '\[uplink[^]]*/(ERROR|WARN)\]|ERROR\]: .*[Uu]plink' <<<"$logs"; then
   fail "Uplink logged warnings or errors"
 fi
+
+# The stopped server must have written samples, the partial minute and its session end.
+history_dir=$(mktemp -d)
+docker cp "$name:/data/world/uplink/." "$history_dir" >/dev/null
+db="$history_dir/history.db"
+seconds=$(sqlite3 "$db" "SELECT count(*) FROM samples s JOIN series r ON r.id = s.series WHERE r.name = 'tps' AND tier = 0")
+minutes=$(sqlite3 "$db" "SELECT count(*) FROM samples s JOIN series r ON r.id = s.series WHERE r.name = 'mspt' AND tier = 1")
+runtime=$(sqlite3 "$db" "SELECT value FROM meta WHERE key = 'runtime'")
+stopped=$(sqlite3 "$db" "SELECT count(*) FROM sessions WHERE stopped_at IS NOT NULL")
+rm -rf "$history_dir"
+(( seconds > 0 && minutes > 0 && runtime >= seconds && stopped == 1 )) ||
+  fail "history incomplete: $seconds tps seconds, $minutes mspt minutes, runtime $runtime, $stopped stopped sessions"
+echo "history -> $seconds s of TPS, runtime $runtime s, session closed"
+
 docker rm "$name" >/dev/null
 echo "Smoke test passed: $target"
