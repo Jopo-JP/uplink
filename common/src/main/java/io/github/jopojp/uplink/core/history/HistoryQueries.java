@@ -114,7 +114,7 @@ public final class HistoryQueries {
         if (start < 0 || end < start) {
             throw new InvalidQueryException("invalid range: from " + start + " to " + end);
         }
-        Tier tier = resolution == null ? choose(start, end, now) : named(resolution);
+        Tier tier = resolution == null ? choose(key, start, end) : named(resolution);
         long aligned = start - start % tier.seconds();
         if (buckets(aligned, end, tier) > MAX_POINTS) {
             throw new InvalidQueryException("more than " + MAX_POINTS + " points; use a coarser resolution");
@@ -132,11 +132,24 @@ public final class HistoryQueries {
         throw new InvalidQueryException("unknown resolution: " + resolution);
     }
 
-    private Tier choose(long start, long end, long now) {
-        for (Tier tier : tiers) {
-            boolean kept = tier.retentionSeconds() == 0 || start >= now - tier.retentionSeconds();
+    /**
+     * The finest tier whose stored buckets of this series reach back to {@code start}, or to the
+     * series' first second if it started later (retention and thinning delete old fine buckets),
+     * and that stays within {@link #AUTO_MAX_POINTS}.
+     */
+    private Tier choose(HistoryRecorder.SeriesKey key, long start, long end) throws Exception {
+        for (Tier tier : tiers.subList(0, tiers.size() - 1)) {
             long aligned = start - start % tier.seconds();
-            if (kept && buckets(aligned, end, tier) <= AUTO_MAX_POINTS) {
+            if (buckets(aligned, end, tier) > AUTO_MAX_POINTS) {
+                continue;
+            }
+            HistoryRecorder.Coverage coverage = HistoryRecorder.coverage(database, key, tier.id());
+            if (coverage == null) {
+                break;
+            }
+            // Before its first second the series has no data at all, so nothing is missing there.
+            long needed = Math.max(aligned, coverage.first() - coverage.first() % tier.seconds());
+            if (coverage.oldest() != null && coverage.oldest() <= needed) {
                 return tier;
             }
         }
