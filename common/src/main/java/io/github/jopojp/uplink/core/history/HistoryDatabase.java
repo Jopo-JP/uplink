@@ -69,6 +69,7 @@ public final class HistoryDatabase implements AutoCloseable {
 
     private static final Write STOP = connection -> {};
 
+    private final Path file;
     private final BlockingQueue<Write> queue;
     private final AtomicLong dropped = new AtomicLong();
     private final Object readLock = new Object();
@@ -81,11 +82,13 @@ public final class HistoryDatabase implements AutoCloseable {
     private int consecutiveFailures;
 
     private HistoryDatabase(
+            Path file,
             Connection writeConnection,
             Connection readConnection,
             int schemaVersion,
             int capacity,
             String disabledReason) {
+        this.file = file;
         this.writeConnection = writeConnection;
         this.readConnection = readConnection;
         this.schemaVersion = schemaVersion;
@@ -125,14 +128,14 @@ public final class HistoryDatabase implements AutoCloseable {
                 statement.execute("PRAGMA busy_timeout = 5000");
                 statement.execute("PRAGMA query_only = ON");
             }
-            return new HistoryDatabase(write, read, version, queueCapacity, null);
+            return new HistoryDatabase(file, write, read, version, queueCapacity, null);
         } catch (Exception | LinkageError e) {
             closeQuietly(write);
             closeQuietly(read);
             String reason =
                     e instanceof NewerSchemaException ? e.getMessage() : "cannot open " + file.getFileName() + ": " + e;
             LOGGER.warn("History disabled: {}", reason);
-            return new HistoryDatabase(null, null, 0, 0, reason);
+            return new HistoryDatabase(file, null, null, 0, 0, reason);
         }
     }
 
@@ -157,6 +160,27 @@ public final class HistoryDatabase implements AutoCloseable {
         }
         synchronized (readLock) {
             return read.apply(readConnection);
+        }
+    }
+
+    /**
+     * Copies the database to {@code target} with SQLite's online backup, on the calling thread and
+     * its own connection: a consistent snapshot while the writer keeps writing (WAL). Call it off
+     * the server thread; it takes as long as copying the file.
+     */
+    public void backupTo(Path target) throws Exception {
+        if (disabledReason != null || closed) {
+            throw new IllegalStateException("history is not available: " + status().reason());
+        }
+        String path = target.toAbsolutePath().toString();
+        if (path.contains("\"")) {
+            throw new IllegalArgumentException("backup path must not contain quotes: " + path);
+        }
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+                Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA busy_timeout = 5000");
+            // sqlite-jdbc's extension command for sqlite3_backup_*.
+            statement.executeUpdate("backup to \"" + path + "\"");
         }
     }
 
