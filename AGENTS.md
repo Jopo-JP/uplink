@@ -56,6 +56,9 @@ api/             OpenAPI spec (spec-first)
 - **Contract tests** (`ApiContractTest`) run the real router and web server against
   `api/openapi.yaml`: routes and spec must list the same operations with the same access, and
   responses must match their schemas. New routes go into `ApiRoutes`, new events into `api/sse.md`.
+- **End-to-end tests** (`web/e2e/`, Playwright) run the real web UI against `DevApiServer`: the
+  real API with simulated server data. Its control port plays the game's part (`/link`,
+  `/players`, `/lag`), so login by code works without Minecraft.
 - Bug fixes start with a failing test.
 - Singleplayer has a manual checklist: [`docs/checklists/singleplayer.md`](docs/checklists/singleplayer.md).
 
@@ -72,7 +75,10 @@ pnpm exec commitlint --from origin/main   # check commit messages
 ./gradlew :1.20.1-forge:runServer    # dev server for one target (run/<target>/)
 ./gradlew "Set active project to 1.21.1-fabric"   # switch Stonecutter target in the IDE
 ./gradlew "Reset active project"     # back to the VCS version (1.20.1-forge) before committing
+./gradlew :common:devServer          # real API with simulated data on :25585 (control :25586)
 pnpm --filter @uplink/web dev       # web UI on :5173, proxies /api to a dev server on :25580
+                                     # (UPLINK_API=http://127.0.0.1:25585 for the simulated one)
+pnpm --filter @uplink/web e2e       # Playwright: starts devServer and Vite, desktop + phone
 pnpm --filter @uplink/web api       # regenerate web/src/api/schema.d.ts after changing the spec
 pnpm --filter @uplink/web lint      # Biome; also: typecheck, test, build
 scripts/smoke-test.sh 1.20.1-forge versions/1.20.1-forge/build/libs/uplink-<v>+mc1.20.1-forge.jar
