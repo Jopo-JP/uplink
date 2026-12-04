@@ -21,6 +21,7 @@ public final class ApiRoutes {
         SystemRoutes.register(router);
         ServerRoutes.register(router, services);
         HistoryRoutes.register(router, services);
+        IntegrationRoutes.register(router, services);
         SessionRoutes.register(router, services);
         LoginRoutes.register(router, services);
         EventRoutes.register(router, services);

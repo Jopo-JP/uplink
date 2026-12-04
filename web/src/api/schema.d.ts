@@ -193,6 +193,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Integrations with other mods
+         * @description The integrations of this server's Uplink build and whether they are active (the mod is
+         *     installed in a tested version and has not failed). Versions are not listed; admins see
+         *     them in `GET /api/v1/server/mods`.
+         */
+        get: operations["listIntegrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/flux/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Flux networks visible to the caller
+         * @description Flux Networks networks, updated once per second. A player sees the networks they own or
+         *     are a member of, and public networks; a player blocked in a network never sees it.
+         *     Uplink admins see every network. `yourAccess` tells why a network is visible.
+         */
+        get: operations["listFluxNetworks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/login/challenges": {
         parameters: {
             query?: never;
@@ -489,6 +533,59 @@ export interface components {
             to: number;
             runtimeSeconds: number;
             points: components["schemas"]["HistoryPoint"][];
+        };
+        IntegrationList: {
+            integrations: {
+                /** @description The other mod's id. */
+                id: string;
+                name: string;
+                active: boolean;
+            }[];
+        };
+        FluxNetworkList: {
+            networks: components["schemas"]["FluxNetwork"][];
+        };
+        FluxNetwork: {
+            id: number;
+            name: string;
+            color: string;
+            /**
+             * @description Who may connect in game: everyone (`public`), members and players with the password
+             *     (`encrypted`), or members only (`private`).
+             * @enum {string}
+             */
+            security: "public" | "encrypted" | "private";
+            /**
+             * @description Why the caller sees the network: their Flux access level (`owner`, `admin`, `user`),
+             *     `public` (not a member, public network) or `serverAdmin` (not a member, Uplink admin).
+             * @enum {string}
+             */
+            yourAccess: "owner" | "admin" | "user" | "public" | "serverAdmin";
+            owner: {
+                /** Format: uuid */
+                id: string | null;
+                /** @description Last known name; `null` if unknown. */
+                name: string | null;
+            };
+            /** @description Members with an explicit access level, without the owner and blocked players. */
+            memberCount: number;
+            /** @description Updated by Flux once per second. Energy in FE. */
+            statistics: {
+                /** @description Average FE/t received from plugs. */
+                energyInputPerTick: number;
+                /** @description Average FE/t sent to points. */
+                energyOutputPerTick: number;
+                /** @description Energy in the transfer buffers of plugs and points. */
+                bufferFe: number;
+                /** @description Energy in Flux storages. */
+                storedFe: number;
+                plugs: number;
+                points: number;
+                controllers: number;
+                storages: number;
+                /** @description Average time Flux spends on the network per tick. */
+                averageTickMicros: number;
+            };
         };
         /**
          * @description Windows count active time only: while the server is paused (singleplayer pause menu or
@@ -989,6 +1086,99 @@ export interface operations {
             401: components["responses"]["Problem"];
             /** @description The history is off in the config or disabled after an error. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listIntegrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integrations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "integrations": [
+                     *         {
+                     *           "id": "fluxnetworks",
+                     *           "name": "Flux Networks",
+                     *           "active": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["IntegrationList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listFluxNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible networks, sorted by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "networks": [
+                     *         {
+                     *           "id": 3,
+                     *           "name": "Main base",
+                     *           "color": "#3a7bd5",
+                     *           "security": "private",
+                     *           "yourAccess": "owner",
+                     *           "owner": {
+                     *             "id": "7f1e1f5c-2b3a-4c5d-9e8f-0a1b2c3d4e5f",
+                     *             "name": "Alex"
+                     *           },
+                     *           "memberCount": 2,
+                     *           "statistics": {
+                     *             "energyInputPerTick": 120000,
+                     *             "energyOutputPerTick": 98000,
+                     *             "bufferFe": 4000000,
+                     *             "storedFe": 250000000,
+                     *             "plugs": 4,
+                     *             "points": 11,
+                     *             "controllers": 1,
+                     *             "storages": 2,
+                     *             "averageTickMicros": 35
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FluxNetworkList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description The Flux Networks integration is not active on this server. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
