@@ -29,7 +29,11 @@ public final class Settings {
             new Setting(
                     "web.trustedProxies",
                     Apply.RESTART,
-                    "IP addresses or CIDR ranges of reverse proxies whose X-Forwarded-* headers are trusted."));
+                    "IP addresses or CIDR ranges of reverse proxies whose X-Forwarded-* headers are trusted."),
+            new Setting(
+                    "history.enabled",
+                    Apply.RESTART,
+                    "Record long-term history in <world>/uplink/history.db. Off leaves the file untouched."));
 
     private Settings() {}
 }

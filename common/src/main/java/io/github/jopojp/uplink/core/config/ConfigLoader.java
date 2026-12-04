@@ -41,7 +41,8 @@ public final class ConfigLoader {
             .disableHtmlEscaping()
             .serializeNulls()
             .create();
-    private static final Set<String> TOP_LEVEL = Set.of("schemaVersion", "web");
+    private static final Set<String> TOP_LEVEL = Set.of("schemaVersion", "web", "history");
+    private static final Set<String> HISTORY = Set.of("enabled");
     private static final Set<String> WEB = Set.of("enabled", "bind", "port", "publicUrl", "trustedProxies");
 
     private final ConfigMigrations migrations;
@@ -197,7 +198,21 @@ public final class ConfigLoader {
             }
         }
 
-        return new UplinkConfig(new UplinkConfig.Web(enabled, bind, port, publicUrl, trustedProxies));
+        JsonObject history = section(json, "history", problems);
+        unknown("history.", history, HISTORY, problems);
+        boolean historyEnabled = UplinkConfig.History.defaults().enabled();
+        value = history.get("enabled");
+        if (value != null) {
+            if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
+                historyEnabled = value.getAsBoolean();
+            } else {
+                problems.add(invalid("history.enabled", value, "true or false"));
+            }
+        }
+
+        return new UplinkConfig(
+                new UplinkConfig.Web(enabled, bind, port, publicUrl, trustedProxies),
+                new UplinkConfig.History(historyEnabled));
     }
 
     /** The JSON written for {@code config}, in a stable order. */
@@ -213,6 +228,9 @@ public final class ConfigLoader {
         config.web().trustedProxies().forEach(proxies::add);
         web.add("trustedProxies", proxies);
         json.add("web", web);
+        JsonObject history = new JsonObject();
+        history.addProperty("enabled", config.history().enabled());
+        json.add("history", history);
         return json;
     }
 

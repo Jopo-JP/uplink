@@ -12,16 +12,32 @@ import java.util.Optional;
  * Server settings from {@code config/uplink.json}. Holds no secrets. Every setting is described in
  * {@link Settings}.
  */
-public record UplinkConfig(Web web) {
+public record UplinkConfig(Web web, History history) {
     /** Schema version written by this build. Raise it together with a migration in {@link ConfigMigrations}. */
     public static final int SCHEMA_VERSION = 1;
 
     public UplinkConfig {
         Objects.requireNonNull(web, "web");
+        Objects.requireNonNull(history, "history");
+    }
+
+    public UplinkConfig(Web web) {
+        this(web, History.defaults());
+    }
+
+    /**
+     * Long-term history in {@code <world>/uplink/history.db}.
+     *
+     * @param enabled record history; off keeps the database file untouched
+     */
+    public record History(boolean enabled) {
+        public static History defaults() {
+            return new History(true);
+        }
     }
 
     public static UplinkConfig defaults() {
-        return new UplinkConfig(Web.defaults());
+        return new UplinkConfig(Web.defaults(), History.defaults());
     }
 
     /**
