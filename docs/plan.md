@@ -98,9 +98,19 @@ thread to `<world>/uplink/backups/` (temporary file, atomic rename, newest three
 **M4 History is complete.** Charts for the history follow with the chart library choice (#33,
 M5).
 
+**M5 Flux Networks is in progress.** Done: integration framework in `common` (detection by mod
+id and tested versions, adapters loaded by class name only after detection, every call guarded:
+`Exception`/`LinkageError` disable only that integration, `VirtualMachineError` propagates) and
+the Flux Networks 7.2.1.15 adapter on Forge 1.20.1 (#31): networks with owner, members,
+security and statistics copied on the server thread once per second; status in `/uplink
+status`; smoke test with the real Flux jar (pinned by hash). [docs/integrations.md](integrations.md)
+lists tested versions.
+
 Open next steps, in order:
 
-1. [ ] M5: Flux Networks integration and history charts.
+1. [ ] Ownership-based visibility and the Flux API (#32).
+2. [ ] Flux series in the history, the Flux UI and the chart library decision (#33).
+3. [ ] Dashboard variants (#20) when the maintainer says go.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
