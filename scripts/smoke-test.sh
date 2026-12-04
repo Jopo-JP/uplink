@@ -119,6 +119,10 @@ events=$(status_line "$(http GET /api/v1/events "Host: localhost" "Accept: text/
 echo "events (anonymous) -> $events"
 [[ "$events" == "HTTP/1.1 401 Unauthorized" ]] || fail "/api/v1/events without login: $events"
 
+history_api=$(status_line "$(http GET "/api/v1/history?series=tps" "Host: localhost")")
+echo "history (anonymous) -> $history_api"
+[[ "$history_api" == "HTTP/1.1 401 Unauthorized" ]] || fail "/api/v1/history without login: $history_api"
+
 health=$(http GET /api/v1/health "Host: localhost")
 echo "health -> $(status_line "$health") ${health##*$'\n'}"
 [[ "$(status_line "$health")" == "HTTP/1.1 200 OK" ]] || fail "health status: $(status_line "$health")"
