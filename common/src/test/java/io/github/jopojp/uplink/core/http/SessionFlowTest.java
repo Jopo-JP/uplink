@@ -74,7 +74,8 @@ class SessionFlowTest {
                         Optional.of(login),
                         Optional.of(tokens),
                         authorizer::isAdmin,
-                        events));
+                        events,
+                        TestFacts.settings()));
         server = WebServers.start(WebServerConfig.defaults().withPort(0), router);
     }
 
@@ -338,5 +339,34 @@ class SessionFlowTest {
                 401,
                 json("POST", "/api/v1/tokens", player, "{\"name\":\"x\",\"scopes\":[\"server:read\"]}")
                         .statusCode());
+    }
+
+    @Test
+    void playersKeepTheirOwnSettings() throws Exception {
+        String alex = sessions.issue(ALEX, false);
+        String steve = sessions.issue(new Principal(UUID.randomUUID(), "Steve"), false);
+
+        HttpResponse<String> defaults = send("GET", "/api/v1/me/settings", alex);
+        assertEquals(200, defaults.statusCode());
+        ApiContract.assertMatches("GET", "/api/v1/me/settings", defaults);
+
+        HttpResponse<String> saved =
+                json("PUT", "/api/v1/me/settings", alex, "{\"theme\":\"dark\",\"startPage\":\"dimensions\"}");
+        assertEquals(200, saved.statusCode());
+        ApiContract.assertMatches("PUT", "/api/v1/me/settings", saved);
+        assertTrue(send("GET", "/api/v1/me/settings", alex).body().contains("\"theme\":\"dark\""));
+        assertTrue(send("GET", "/api/v1/me/settings", steve).body().contains("\"theme\":\"system\""));
+
+        assertEquals(
+                400,
+                json("PUT", "/api/v1/me/settings", alex, "{\"theme\":\"purple\",\"startPage\":\"overview\"}")
+                        .statusCode());
+        assertEquals(
+                400,
+                json("PUT", "/api/v1/me/settings", alex, "{\"theme\":\"dark\",\"startPage\":\"overview\",\"x\":1}")
+                        .statusCode());
+        assertEquals(
+                400,
+                json("PUT", "/api/v1/me/settings", alex, "{\"theme\":\"dark\"}").statusCode());
     }
 }

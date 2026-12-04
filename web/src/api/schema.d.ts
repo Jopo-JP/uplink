@@ -267,6 +267,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personal settings
+         * @description The calling player's own settings, stored per player in the world. Defaults until changed.
+         */
+        get: operations["getMySettings"];
+        /**
+         * Change personal settings
+         * @description Replaces the calling player's settings; only affects this player. Needs the `Origin` and
+         *     `X-Uplink-CSRF: 1` headers.
+         */
+        put: operations["putMySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -429,6 +454,18 @@ export interface components {
             /** @description The token. Shown only in this response; store it somewhere safe. */
             token: string;
             info: components["schemas"]["TokenInfo"];
+        };
+        PersonalSettings: {
+            /**
+             * @description `system` follows the device's light or dark mode.
+             * @enum {string}
+             */
+            theme: "system" | "light" | "dark";
+            /**
+             * @description Page shown after opening Uplink.
+             * @enum {string}
+             */
+            startPage: "overview" | "players" | "dimensions" | "server";
         };
         SessionInfo: {
             player: components["schemas"]["Player"];
@@ -897,6 +934,61 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Personal settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "theme": "system",
+                     *       "startPage": "overview"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PersonalSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putMySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalSettings"];
+            };
+        };
+        responses: {
+            /** @description The stored settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

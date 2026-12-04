@@ -7,6 +7,7 @@ import io.github.jopojp.uplink.core.auth.Sessions;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.server.ServerFacts;
 import io.github.jopojp.uplink.core.server.WorldState;
+import io.github.jopojp.uplink.core.settings.PlayerSettings;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -19,6 +20,7 @@ import java.util.function.Predicate;
  * @param tokens API tokens; empty when logins are unavailable
  * @param isAdmin the current admin check (operator level 4 and grant)
  * @param events open event streams
+ * @param settings personal settings per player
  * @param facts versions, loader, start time and mods of the running server
  * @param world players and dimensions, sampled on the server thread
  */
@@ -30,12 +32,14 @@ public record ApiServices(
         Optional<LoginChallenges> login,
         Optional<ApiTokens> tokens,
         Predicate<Principal> isAdmin,
-        EventHub events) {
+        EventHub events,
+        PlayerSettings settings) {
     public ApiServices {
         Objects.requireNonNull(facts, "facts");
         Objects.requireNonNull(tickStats, "tickStats");
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(events, "events");
+        Objects.requireNonNull(settings, "settings");
         Objects.requireNonNull(sessions, "sessions");
         Objects.requireNonNull(login, "login");
         Objects.requireNonNull(tokens, "tokens");

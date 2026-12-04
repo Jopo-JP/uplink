@@ -9,6 +9,7 @@ import io.github.jopojp.uplink.core.security.SecretHasher;
 import io.github.jopojp.uplink.core.server.ServerFacts;
 import io.github.jopojp.uplink.core.server.WorldSnapshot;
 import io.github.jopojp.uplink.core.server.WorldState;
+import io.github.jopojp.uplink.core.settings.PlayerSettings;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -54,6 +55,16 @@ final class TestFacts {
                     store, new SecretHasher(InstanceKey.generate(), KeyPurpose.API_TOKEN), Clock.systemUTC());
             tokens.create("grafana", Set.of(Scopes.SERVER_READ), "Alex", Optional.empty());
             return tokens;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Personal settings in a temporary file. */
+    static PlayerSettings settings() {
+        try {
+            return PlayerSettings.load(
+                    Files.createTempDirectory("uplink-settings").resolve("settings.json"), Runnable::run);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

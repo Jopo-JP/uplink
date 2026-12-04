@@ -13,6 +13,7 @@ import io.github.jopojp.uplink.core.security.CredentialKeyCheck;
 import io.github.jopojp.uplink.core.security.InstanceKey;
 import io.github.jopojp.uplink.core.security.KeyPurpose;
 import io.github.jopojp.uplink.core.security.SecretHasher;
+import io.github.jopojp.uplink.core.settings.PlayerSettings;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.HashMap;
@@ -39,24 +40,28 @@ public final class WorldAccess {
     private final RoleAuthorizer authorizer;
     private final Optional<Sessions> sessions;
     private final Optional<ApiTokens> tokens;
+    private final PlayerSettings settings;
     private final Optional<LoginChallenges> login;
     private int ticksUntilRefresh;
 
     /** Sessions and API tokens share one credential store, so a changed key clears both at once. */
     private record Credentials(Sessions sessions, ApiTokens tokens) {}
 
-    private WorldAccess(ExecutorService writer, AdminGrants grants, Optional<Credentials> credentials) {
+    private WorldAccess(
+            ExecutorService writer, AdminGrants grants, Optional<Credentials> credentials, PlayerSettings settings) {
         this.writer = writer;
         this.grants = grants;
         this.authorizer = new RoleAuthorizer(operators, grants);
         this.sessions = credentials.map(Credentials::sessions);
         this.tokens = credentials.map(Credentials::tokens);
+        this.settings = settings;
         this.login = sessions.map(ignored -> new LoginChallenges(Clock.systemUTC()));
     }
 
     /**
-     * Loads {@code <world>/uplink/admins.json} and {@code credentials.json}; called on the server thread
-     * while starting. Without an instance key there are no sessions (logins are disabled).
+     * Loads {@code <world>/uplink/admins.json}, {@code credentials.json} and {@code settings.json};
+     * called on the server thread while starting. Without an instance key there are no sessions or
+     * tokens (logins are disabled).
      */
     public static WorldAccess open(MinecraftServer server, Optional<InstanceKey> instanceKey) {
         ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
@@ -72,7 +77,7 @@ public final class WorldAccess {
         grants.problems().forEach(problem -> UplinkMod.LOGGER.warn("Admin grants: {}", problem));
         Optional<Credentials> credentials =
                 instanceKey.map(key -> openCredentials(dir.resolve("credentials.json"), writer, key));
-        WorldAccess access = new WorldAccess(writer, grants, credentials);
+        WorldAccess access = new WorldAccess(writer, grants, credentials, openSettings(dir.resolve("settings.json"), writer));
         access.refresh(server);
         return access;
     }
@@ -88,6 +93,17 @@ public final class WorldAccess {
         return new Credentials(
                 new Sessions(store, new SecretHasher(key, KeyPurpose.SESSION), Clock.systemUTC()),
                 new ApiTokens(store, new SecretHasher(key, KeyPurpose.API_TOKEN), Clock.systemUTC()));
+    }
+
+    private static PlayerSettings openSettings(Path file, ExecutorService writer) {
+        PlayerSettings settings = PlayerSettings.load(file, writer);
+        settings.problems().forEach(problem -> UplinkMod.LOGGER.warn("Personal settings: {}", problem));
+        return settings;
+    }
+
+    /** Personal settings per player. */
+    public PlayerSettings settings() {
+        return settings;
     }
 
     /** API tokens; empty when logins are disabled (no instance key). */

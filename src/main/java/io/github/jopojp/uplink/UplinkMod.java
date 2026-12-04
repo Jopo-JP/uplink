@@ -248,7 +248,8 @@ public final class UplinkMod {
                         worldAccess.login(),
                         worldAccess.tokens(),
                         authorizer::isAdmin,
-                        hub),
+                        hub,
+                        worldAccess.settings()),
                 webUi);
         try {
             webServer = WebServers.start(config, router);
