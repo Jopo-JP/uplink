@@ -111,9 +111,12 @@ Visibility (#32): owners and members see their networks, every player sees publi
 decision, 2026-12-04); `GET /api/v1/integrations` and `GET /api/v1/integrations/flux/networks`
 (players only; token access undecided); the dev server simulates three Flux networks.
 
+Flux series (part of #33): energy input, output and stored per network in the history; the
+history API applies the network visibility to them (403, filtered series list, tokens none).
+
 Open next steps, in order:
 
-1. [ ] Flux series in the history, the Flux UI and the chart library decision (#33).
+1. [ ] The Flux UI, history charts and the chart library decision (rest of #33).
 2. [ ] Dashboard variants (#20) when the maintainer says go.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.

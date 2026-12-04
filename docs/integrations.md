@@ -36,6 +36,12 @@ statistics (energy input and output per tick, buffered and stored energy, number
 points, controllers and storages, tick time). Who sees which network is described in
 [permissions.md](permissions.md#flux-networks). API: `GET /api/v1/integrations/flux/networks`.
 
+The history records per network (label `network` = network id) the energy input and output
+(`flux.energy.input`, `flux.energy.output`, FE/t) and the stored energy (`flux.energy.stored`,
+FE). These series follow the same visibility: `GET /api/v1/history` answers `403` for a network
+the caller may not see, series of deleted networks are visible to Uplink admins only, and API
+tokens cannot read them.
+
 ## Adding a tested version
 
 1. Compile the target against the new version (`build.<loader>.gradle.kts`).
