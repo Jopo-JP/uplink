@@ -17,12 +17,14 @@ import org.slf4j.LoggerFactory;
 public final class HistoryRecording implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(HistoryRecording.class);
 
+    private final HistoryDatabase database;
     private final HistoryRecorder recorder;
     private final ScheduledExecutorService scheduler;
     private final Clock clock;
     private boolean failureLogged;
 
-    private HistoryRecording(HistoryRecorder recorder, HistorySampler sampler, Clock clock) {
+    private HistoryRecording(HistoryDatabase database, HistoryRecorder recorder, HistorySampler sampler, Clock clock) {
+        this.database = database;
         this.recorder = recorder;
         this.clock = clock;
         this.scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -44,7 +46,11 @@ public final class HistoryRecording implements AutoCloseable {
         HistoryRecorder recorder = HistoryRecorder.start(database, tiers, clock.instant(), version);
         HistorySampler sampler = new HistorySampler(
                 ticks, dimensions, world, JvmStats::snapshot, recorder::recordSecond, System::nanoTime);
-        return new HistoryRecording(recorder, sampler, clock);
+        return new HistoryRecording(database, recorder, sampler, clock);
+    }
+
+    public HistoryDatabase database() {
+        return database;
     }
 
     public HistoryRecorder recorder() {
