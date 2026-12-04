@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DimensionsPage } from "@/features/dimensions/DimensionsPage";
+import { FluxPage } from "@/features/flux/FluxPage";
 import { LoginPage } from "@/features/login/LoginPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { PlayersPage } from "@/features/players/PlayersPage";
@@ -82,6 +83,7 @@ export function App() {
             <Route index element={<OverviewPage />} />
             <Route path="players" element={<PlayersPage />} />
             <Route path="dimensions" element={<DimensionsPage />} />
+            <Route path="flux" element={<FluxPage />} />
             <Route path="server" element={<ServerPage session={session.data} />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

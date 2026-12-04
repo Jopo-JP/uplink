@@ -55,3 +55,26 @@ test("logging out returns to the login page", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("/uplink link")).toBeVisible();
 });
+
+test("the Flux page shows only the networks a player may see, with history charts", async ({ page }) => {
+  await logIn(page, "Alex");
+  await page.getByRole("link", { name: "Flux" }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Flux", level: 1 })).toBeVisible();
+
+  // Alex is no member anywhere: only the public network is listed, never the private ones.
+  await expect(page.getByRole("button", { name: "Spawn grid" })).toBeVisible();
+  await expect(page.getByText("Main base")).toHaveCount(0);
+  await expect(page.getByText("Steve's vault")).toHaveCount(0);
+
+  // History of the selected network, with a table view that does not depend on the canvas.
+  await expect(page.getByRole("figure", { name: /Energy flow \(FE\/t\)/ })).toBeVisible();
+  await page.getByText("Show as table").first().click();
+  await expect(page.getByRole("columnheader", { name: "Input" }).last()).toBeVisible();
+});
+
+test("Uplink admins see every Flux network, marked as such", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/flux");
+  await expect(page.getByRole("button", { name: "Steve's vault" })).toBeVisible();
+  await expect(page.getByText("Visible as Uplink admin").filter({ visible: true }).first()).toBeVisible();
+});

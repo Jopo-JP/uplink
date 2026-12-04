@@ -1,7 +1,16 @@
-import { ActivityIcon, BoxesIcon, LogOutIcon, ServerIcon, SettingsIcon, UsersIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  BoxesIcon,
+  LogOutIcon,
+  ServerIcon,
+  SettingsIcon,
+  UsersIcon,
+  ZapIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router";
+import { useIntegrations } from "@/api/integrations";
 import { useLive } from "@/api/live";
 import { type Session, useLogout } from "@/api/session";
 import { Badge } from "@/components/ui/badge";
@@ -10,12 +19,21 @@ import { assessHealth } from "@/features/health/assess";
 import { StatusPill } from "@/features/health/Status";
 import { cn } from "@/lib/utils";
 
-const NAV = [
+type NavItem = {
+  to: string;
+  key: "overview" | "players" | "dimensions" | "flux" | "server";
+  icon: typeof ActivityIcon;
+  integration?: string;
+};
+
+const NAV: NavItem[] = [
   { to: "/", key: "overview", icon: ActivityIcon },
   { to: "/players", key: "players", icon: UsersIcon },
   { to: "/dimensions", key: "dimensions", icon: BoxesIcon },
+  // Shown only while the Flux Networks integration is active on this server.
+  { to: "/flux", key: "flux", icon: ZapIcon, integration: "fluxnetworks" },
   { to: "/server", key: "server", icon: ServerIcon },
-] as const;
+];
 
 /**
  * Header with the overall verdict, navigation (top on wide screens, a bottom tab bar on phones) and
@@ -26,6 +44,11 @@ export function AppShell({ session, children }: { session: Session; children: Re
   const logout = useLogout();
   const live = useLive();
   const { overall } = assessHealth(live);
+  const integrations = useIntegrations().data ?? [];
+  const nav = NAV.filter(
+    (item) =>
+      !item.integration || integrations.some((entry) => entry.id === item.integration && entry.active),
+  );
 
   return (
     <div className="min-h-dvh pb-16 sm:pb-0">
@@ -52,7 +75,7 @@ export function AppShell({ session, children }: { session: Session; children: Re
           </div>
         </div>
         <nav aria-label={t("nav.label")} className="mx-auto hidden max-w-6xl gap-1 px-2 sm:flex">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -76,9 +99,9 @@ export function AppShell({ session, children }: { session: Session; children: Re
 
       <nav
         aria-label={t("nav.label")}
-        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
-        {NAV.map((item) => (
+        {nav.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
