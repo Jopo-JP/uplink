@@ -158,4 +158,19 @@ class TickStatsTest {
         assertFalse(snapshot.paused());
         assertEquals(0.0, snapshot.tps10s());
     }
+
+    @Test
+    void sinceReturnsOnlyNewTickDurations() {
+        ticks(3, 5, 50);
+        TickStats.Recent first = stats.since(0);
+        ticks(2, 8, 50);
+        TickStats.Recent second = stats.since(first.total());
+
+        assertEquals(3, first.durationsMillis().length);
+        assertEquals(5.0, first.durationsMillis()[0], 1e-9);
+        assertEquals(5, second.total());
+        assertEquals(2, second.durationsMillis().length);
+        assertEquals(8.0, second.durationsMillis()[1], 1e-9);
+        assertEquals(0, stats.since(second.total()).durationsMillis().length);
+    }
 }
