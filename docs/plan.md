@@ -50,25 +50,28 @@ visual identity is deliberately deferred to M3. The mod serves the UI from the j
 built by Gradle via pnpm): gzip, immutable caching for hashed assets, `index.html` fallback for
 client-side routes, strict self-only CSP (#18).
 
+**M3 Dashboard is complete** (2026-12-04):
+- Paused singleplayer time no longer counts as lost TPS (#65).
+- All MVP metrics via API, events and `/uplink status`: server overview, admin-only mod list,
+  players with ping, chunks/entities/tick time per dimension, JVM memory and CPU (#19).
+- Base design (#21): app shell with health verdict, navigation (bottom tab bar on phones), health
+  model with one state and reason per area, one shared event stream, status colours as theme
+  tokens; checked on phone, tablet and desktop.
+- API tokens (#23): `uplink_<id>_<secret>`, HMAC in the shared credential store
+  (`credentials.json`), `Authorization: Bearer` only, scope `server:read`, `/uplink token`, token
+  management in the API and web UI; router path parameters.
+- Personal settings (#22): theme and start page per player (`settings.json`); language, time axis
+  and pinned charts follow with i18n and history.
+- i18n setup (#24); Playwright E2E against `DevApiServer`, the real API with simulated data (#25).
+- Moved: the visual direction (#20) to M5, compared there as theme variants with more real data
+  (see `web/.impeccable/surfaces/src-app-tsx.md`). Backlog: spark as a TPS source (#55); it
+  measures with tick hooks as well and only ships a SNAPSHOT API.
+
 Open next steps, in order:
 
-1. [ ] **M3** (dashboard). Done: paused singleplayer time no longer counts as lost TPS (#65); all
-   MVP metrics via API, events and `/uplink status`: server overview, admin-only mod list,
-   players with ping, chunks/entities/tick time per dimension, JVM memory and CPU (#19). Base design (part of #21): app shell with health verdict, navigation
-   (overview, players, dimensions, server; bottom tab bar on phones), health model with one state
-   and reason per area, one shared event stream, status colours as theme tokens. The visual
-   direction is deliberately open: the maintainer wants to compare full directions (Andon board,
-   "Tiefenschnitt", canon) as theme variants in separate branches with real data (#20); see
-   `web/.impeccable/surfaces/src-app-tsx.md`. API tokens (part of #23): `uplink_<id>_<secret>`,
-   HMAC in the shared credential store, `Authorization: Bearer` only, scope `server:read` on the read
-   endpoints and the event stream, `/uplink token create|list|revoke` (players only for create),
-   token management for admins in the API and web UI (#23). Router supports `{name}` path
-   parameters. Personal settings (#22): theme and start page per player in
-   `<world>/uplink/settings.json`, `GET`/`PUT /api/v1/me/settings`, settings page; language, time
-   axis and pinned charts join when i18n and history (M4) exist. Playwright E2E (#25): login by
-   code, live data, SSE update, players, logout on desktop and phone against `DevApiServer` (real
-   API, simulated data); `e2e` CI job. Next: visual direction variants (#20, when the maintainer
-   says go); spark source (#55).
+1. [ ] Release 0.3.0 (release PR, after the maintainer agrees).
+2. [ ] Start **M4** (history): SQLite in the world, metric model, tiers, histograms, runtime axis,
+   storage budget, migrations, backup (see §6 and §16).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
