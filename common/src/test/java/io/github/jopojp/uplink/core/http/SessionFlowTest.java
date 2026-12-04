@@ -233,6 +233,11 @@ class SessionFlowTest {
         // On connect a stream gets the latest value of each event (tick, players, dimensions, jvm); at
         // most one more tick can be queued before the logout takes effect.
         assertTrue(events <= 5, "at most the events queued before logout: " + events);
+        // The stream ends before the hub drops the connection, so wait for that briefly.
+        long dropDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
+        while (this.events.connectionCount() > 0 && System.nanoTime() < dropDeadline) {
+            Thread.sleep(10);
+        }
         assertEquals(0, this.events.connectionCount());
     }
 
