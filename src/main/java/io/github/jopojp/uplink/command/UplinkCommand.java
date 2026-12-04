@@ -112,7 +112,8 @@ public final class UplinkCommand {
                 .then(AdminCommand.node())
                 .then(SessionsCommand.node())
                 .then(LinkCommand.node())
-                .then(TokenCommand.node());
+                .then(TokenCommand.node())
+                .then(HistoryCommand.node());
         dispatcher.register(root);
     }
 

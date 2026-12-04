@@ -10,6 +10,7 @@ import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
 import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
+import io.github.jopojp.uplink.core.history.HistoryBackups;
 import io.github.jopojp.uplink.core.history.HistoryDatabase;
 import io.github.jopojp.uplink.core.history.HistoryQueries;
 import io.github.jopojp.uplink.core.history.HistoryRecorder;
@@ -95,6 +96,7 @@ public final class UplinkMod {
     private static volatile WebServer webServer;
     private static volatile HistoryDatabase history;
     private static volatile HistoryRecording recording;
+    private static volatile HistoryBackups backups;
     private static volatile EventHub events;
     private static volatile String webServerUrl;
 
@@ -250,6 +252,8 @@ public final class UplinkMod {
                 }
             });
             LOGGER.info("History: {} (schema {})", file, database.status().schemaVersion());
+            backups = new HistoryBackups(
+                    database, file.getParent().resolve("backups"), HistoryBackups.DEFAULT_KEEP, Clock.systemUTC());
             WorldSampler sampler = worldSampler;
             recording = HistoryRecording.start(
                     database,
@@ -265,6 +269,7 @@ public final class UplinkMod {
     }
 
     private static void closeHistory() {
+        backups = null;
         HistoryRecording active = recording;
         recording = null;
         if (active != null) {
@@ -275,6 +280,11 @@ public final class UplinkMod {
         if (database != null) {
             database.close();
         }
+    }
+
+    /** History backups; empty when the history is not recording. */
+    public static Optional<HistoryBackups> historyBackups() {
+        return Optional.ofNullable(backups);
     }
 
     /** The running recorder (runtime, storage); empty when not recording. */
