@@ -132,11 +132,12 @@ final class JdkWebServer implements WebServer {
         }
         String remote = exchange.getRemoteAddress().getAddress().getHostAddress();
         return java.util.Optional.of(new Request(
-                exchange.getRequestMethod().toUpperCase(Locale.ROOT),
-                exchange.getRequestURI().getRawPath(),
-                headers,
-                body,
-                remote));
+                        exchange.getRequestMethod().toUpperCase(Locale.ROOT),
+                        exchange.getRequestURI().getRawPath(),
+                        headers,
+                        body,
+                        remote)
+                .withRawQuery(exchange.getRequestURI().getRawQuery()));
     }
 
     private static void setHeaders(HttpExchange exchange, Response response) {
