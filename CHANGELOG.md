@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.3.0](https://github.com/Jopo-JP/uplink/compare/v0.2.0...v0.3.0) (2026-12-04)
+
+
+### Features
+
+* accept api tokens with scopes ([e5d7905](https://github.com/Jopo-JP/uplink/commit/e5d79056381cf5ad26983f497b4c17ede5a7ee78))
+* add jvm endpoint and event ([544eb43](https://github.com/Jopo-JP/uplink/commit/544eb43b7dd05d2ba95c18dd11fe034fc14590ec))
+* add players and dimensions endpoints and events ([3fa5385](https://github.com/Jopo-JP/uplink/commit/3fa5385b726be1a05e6a0f15c0b6a5574cc9b322))
+* add server overview and admin-only mod list ([440bd79](https://github.com/Jopo-JP/uplink/commit/440bd794729d61616e2097a072a62b1e51f3098c))
+* **common:** describe the running server and its mods ([6bcae53](https://github.com/Jopo-JP/uplink/commit/6bcae53e90afc997b0b5590f859830f6919d89f6))
+* **common:** match path parameters in routes ([e06172b](https://github.com/Jopo-JP/uplink/commit/e06172bf4a3851f3ea8c5f148c793ae76665f438))
+* **common:** model players and dimensions with per-dimension tick time ([42d7fbf](https://github.com/Jopo-JP/uplink/commit/42d7fbf28c31405b1dfaf5c22e1b979967b60b95))
+* **common:** read jvm memory and cpu load ([569f29a](https://github.com/Jopo-JP/uplink/commit/569f29a26ca7497f1d0c70772d0e718a20817daa))
+* **common:** store personal settings per player ([19b0ed2](https://github.com/Jopo-JP/uplink/commit/19b0ed2fdd392082298268162854f8fbbe479de5))
+* manage api tokens through the api ([0f1bc3b](https://github.com/Jopo-JP/uplink/commit/0f1bc3b43269a82915318c281b015d5c2f745206))
+* **mod:** add /uplink token create, list and revoke ([525b75f](https://github.com/Jopo-JP/uplink/commit/525b75f2f35c8c51a5299508e0714d09329c0bea))
+* **mod:** show jvm memory and cpu in /uplink status ([4cbf64e](https://github.com/Jopo-JP/uplink/commit/4cbf64e065f80fe92d84d5b1f27e50ece29c29f1))
+* **mod:** show players and dimensions in /uplink status ([bfd2956](https://github.com/Jopo-JP/uplink/commit/bfd2956d8eb85df325ba0cc1fe6d2bcb53547cb3))
+* read and change personal settings through the api ([0277ef2](https://github.com/Jopo-JP/uplink/commit/0277ef231b29a7656c5a06f1a81690714ebf22ec))
+* report whether the server is paused ([02bb092](https://github.com/Jopo-JP/uplink/commit/02bb09296ce029019254c85646e453a1cb135a54))
+* **web:** add a settings page for theme and start page ([7a072b6](https://github.com/Jopo-JP/uplink/commit/7a072b6c1383e9a5b5334b59f5e7ce3d6efb4876))
+* **web:** add app shell and the four dashboard pages ([d0943eb](https://github.com/Jopo-JP/uplink/commit/d0943ebd0e46d2a4010d5f0f7322e125a8c32dcc))
+* **web:** add health state colours to the theme ([5b75d61](https://github.com/Jopo-JP/uplink/commit/5b75d61dcc8bf370f70d3dbf9bff7df5c0488953))
+* **web:** assess server health per area ([6eef434](https://github.com/Jopo-JP/uplink/commit/6eef4347abca5ae74f9478a947f9291e6242adf6))
+* **web:** manage api tokens on the server page ([0f78569](https://github.com/Jopo-JP/uplink/commit/0f785690e08f917629775f5ec021e8595181eb7d))
+* **web:** share one live event stream and query server info ([d1fe9b6](https://github.com/Jopo-JP/uplink/commit/d1fe9b6bc685316b69e71211fe782a10ee899da8))
+
+
+### Bug Fixes
+
+* **common:** exclude paused time from tps ([4c0af7b](https://github.com/Jopo-JP/uplink/commit/4c0af7b2d6c0802d680cf504ed29715d522d0b79))
+* **web:** start only one login challenge per page ([0c8cfd0](https://github.com/Jopo-JP/uplink/commit/0c8cfd045aad2de9850538588c1a601b466557cd))
+
+
+### Documentation
+
+* mark m3 as complete ([a8b43be](https://github.com/Jopo-JP/uplink/commit/a8b43be9ab4577dbbb06a063c8bd8fb1b6fcdd2e))
+
 ## [0.2.0](https://github.com/Jopo-JP/uplink/compare/v0.1.0...v0.2.0) (2026-12-03)
 
 
