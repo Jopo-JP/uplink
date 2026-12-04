@@ -94,8 +94,9 @@ world. `/uplink status` shows whether it is recording.
 
 What is recorded, once per second of *active runtime* (seconds in which the server ticked; a
 paused singleplayer world or a stopped server does not count): TPS, tick durations (MSPT), tick
-count, players online, per dimension the tick duration, loaded chunks and entities, and the
-JVM's heap in use and CPU share. Each second is rolled up into coarser buckets:
+count, players online, per dimension the tick duration, loaded chunks and entities, the JVM's
+heap in use and CPU share, and with Flux Networks the energy of each network
+([integrations.md](integrations.md#flux-networks)). Each second is rolled up into coarser buckets:
 
 | Resolution | Kept for (active runtime) |
 | --- | --- |
