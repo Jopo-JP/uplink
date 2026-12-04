@@ -75,7 +75,8 @@ class SessionFlowTest {
                         Optional.of(tokens),
                         authorizer::isAdmin,
                         events,
-                        TestFacts.settings()));
+                        TestFacts.settings(),
+                        Optional.empty()));
         server = WebServers.start(WebServerConfig.defaults().withPort(0), router);
     }
 

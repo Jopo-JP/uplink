@@ -8,13 +8,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.jopojp.uplink.core.auth.Authentication;
 import io.github.jopojp.uplink.core.auth.Authenticator;
 import io.github.jopojp.uplink.core.auth.Principal;
+import io.github.jopojp.uplink.core.history.HistoryDatabase;
+import io.github.jopojp.uplink.core.history.HistoryQueries;
+import io.github.jopojp.uplink.core.history.HistoryRecorder;
+import io.github.jopojp.uplink.core.history.HistorySchema;
+import io.github.jopojp.uplink.core.history.Tier;
+import io.github.jopojp.uplink.core.metrics.CounterAggregate;
+import io.github.jopojp.uplink.core.metrics.GaugeAggregate;
+import io.github.jopojp.uplink.core.metrics.HistogramAggregate;
+import io.github.jopojp.uplink.core.metrics.Metrics;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +49,11 @@ class ApiContractTest {
     private static WebServer anonymous;
     private static WebServer authorized;
     private static EventHub events;
+    private static Path historyDir;
+    private static HistoryDatabase history;
+    /** Query strings for GET routes that need parameters. */
+    private static final Map<String, String> EXAMPLE_QUERIES =
+            Map.of("/api/v1/history", "?series=dimension.tick_ms&dimension=minecraft%3Aoverworld&resolution=1s");
 
     @BeforeAll
     static void start() throws Exception {
@@ -46,6 +64,24 @@ class ApiContractTest {
         }
         events = new EventHub();
         LiveEvents.start(events, ticks, TestFacts.world());
+        historyDir = Files.createTempDirectory("uplink-contract");
+        history = HistoryDatabase.open(historyDir.resolve("history.db"), HistorySchema.MIGRATIONS);
+        HistoryRecorder recorder = HistoryRecorder.start(history, Tier.DEFAULTS, Instant.now(), "test");
+        for (int i = 0; i < 3; i++) {
+            recorder.recordSecond(
+                    Instant.now(),
+                    Map.of(
+                            new HistoryRecorder.SeriesKey(Metrics.TPS, Map.of()),
+                            GaugeAggregate.EMPTY.add(20),
+                            new HistoryRecorder.SeriesKey(Metrics.TICKS, Map.of()),
+                            new CounterAggregate(20, 0, 20L * (i + 1)),
+                            new HistoryRecorder.SeriesKey(
+                                    Metrics.DIMENSION_TICK_MS, Map.of("dimension", "minecraft:overworld")),
+                            HistogramAggregate.empty(Metrics.TICK_MS_V1).add(3).add(12)));
+        }
+        recorder.close(Instant.now());
+        assertTrue(history.flush(java.time.Duration.ofSeconds(10)));
+        HistoryQueries queries = new HistoryQueries(history, Tier.DEFAULTS, recorder::runtime);
         ApiServices services = new ApiServices(
                 TestFacts.FACTS,
                 ticks,
@@ -55,7 +91,8 @@ class ApiContractTest {
                 Optional.of(TestFacts.tokens()),
                 principal -> false,
                 events,
-                TestFacts.settings());
+                TestFacts.settings(),
+                Optional.of(queries));
         router = ApiRoutes.create(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local(), services);
         anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
         authorized = WebServers.start(
@@ -68,10 +105,15 @@ class ApiContractTest {
     }
 
     @AfterAll
-    static void stop() {
+    static void stop() throws Exception {
         events.close();
         anonymous.stop();
         authorized.stop();
+        history.close();
+        try (var files = Files.walk(historyDir)) {
+            files.sorted(java.util.Comparator.reverseOrder())
+                    .forEach(path -> path.toFile().delete());
+        }
     }
 
     private static HttpResponse<String> send(String method, String path) throws Exception {
@@ -118,7 +160,8 @@ class ApiContractTest {
     void getRoutesMatchTheSpec() throws Exception {
         for (Router.RouteInfo route : router.routes()) {
             if (route.method().equals("GET") && !ApiContract.isEventStream("GET", route.path())) {
-                HttpResponse<String> response = send(authorized, "GET", route.path());
+                HttpResponse<String> response =
+                        send(authorized, "GET", route.path() + EXAMPLE_QUERIES.getOrDefault(route.path(), ""));
                 assertEquals(200, response.statusCode(), route + ": " + response.body());
                 ApiContract.assertMatches("GET", route.path(), response);
             }
@@ -134,6 +177,66 @@ class ApiContractTest {
                 assertEquals(401, response.statusCode(), route.toString());
                 ApiContract.assertMatches(route.method(), route.path(), response);
             }
+        }
+    }
+
+    @Test
+    void historyRejectsInvalidQueries() throws Exception {
+        for (String query : List.of(
+                "",
+                "?series=nope",
+                "?series=dimension.tick_ms",
+                "?series=tps&dimension=minecraft%3Aoverworld",
+                "?series=tps&from=10&to=5",
+                "?series=tps&from=-1",
+                "?series=tps&resolution=5m",
+                "?series=tps&from=0&to=999999&resolution=1s")) {
+            HttpResponse<String> response = send(authorized, "GET", "/api/v1/history" + query);
+            assertEquals(400, response.statusCode(), query + ": " + response.body());
+            ApiContract.assertMatches("GET", "/api/v1/history", response);
+        }
+    }
+
+    @Test
+    void historyStatsMatchTheSeriesType() throws Exception {
+        for (String series : List.of("tps", "ticks")) {
+            HttpResponse<String> response = send(authorized, "GET", "/api/v1/history?series=" + series);
+            assertEquals(200, response.statusCode(), response.body());
+            ApiContract.assertMatches("GET", "/api/v1/history", response);
+            assertTrue(
+                    response.body().contains(series.equals("tps") ? "\"mean\":20.0" : "\"rate\":20.0"),
+                    response.body());
+        }
+    }
+
+    @Test
+    void historyIsUnavailableWhenOff() throws Exception {
+        ApiServices off = new ApiServices(
+                TestFacts.FACTS,
+                new TickStats(),
+                TestFacts.world(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                principal -> false,
+                events,
+                TestFacts.settings(),
+                Optional.empty());
+        WebServer server = WebServers.start(
+                WebServerConfig.defaults().withPort(0),
+                ApiRoutes.create(
+                        request -> Authentication.of(TEST_PLAYER),
+                        (access, request) -> true,
+                        RequestGuard.local(),
+                        off));
+        try {
+            for (String path : List.of("/api/v1/history?series=tps", "/api/v1/history/series")) {
+                HttpResponse<String> response = send(server, "GET", path);
+                assertEquals(503, response.statusCode(), path);
+                ApiContract.assertMatches("GET", path.split("\\?")[0], response);
+            }
+        } finally {
+            server.stop();
         }
     }
 
