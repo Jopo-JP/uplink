@@ -38,7 +38,8 @@
     "overview": "Overview",
     "players": "Players",
     "dimensions": "Dimensions",
-    "server": "Server"
+    "server": "Server",
+    "flux": "Flux"
   },
   "health": {
     "state": {
@@ -165,5 +166,46 @@
     },
     "startPage": "Start page",
     "saveFailed": "Could not save. Try again."
+  },
+  "flux": {
+    "explain": "Flux Networks on this server that you own, are a member of, or that are public. Energy updates every second.",
+    "error": "Flux networks could not be loaded.",
+    "empty": "You see no Flux networks. Networks appear here when you own one, are a member of one, or when a network is public.",
+    "network": "Network",
+    "access": "Access",
+    "input": "Input",
+    "output": "Output",
+    "stored": "Stored",
+    "devices": "Devices",
+    "ownedBy": "Owner: {{name}}",
+    "security": {
+      "public": "Public",
+      "encrypted": "Encrypted",
+      "private": "Private"
+    },
+    "yourAccess": {
+      "owner": "Your network",
+      "admin": "Member (admin)",
+      "user": "Member",
+      "public": "Public network",
+      "serverAdmin": "Visible as Uplink admin"
+    },
+    "history": "{{name}}: history",
+    "flowChart": "Energy flow (FE/t)",
+    "storedChart": "Stored energy (FE)"
+  },
+  "charts": {
+    "empty": "No history yet for this range.",
+    "table": "Show as table",
+    "time": "Time",
+    "range": "Range",
+    "ranges": {
+      "hour": "1 h",
+      "day": "24 h",
+      "week": "7 d",
+      "month": "30 d"
+    },
+    "runtimeAxis": "Runtime of the server: pauses and downtime are left out.",
+    "error": "The history could not be loaded."
   }
 }
