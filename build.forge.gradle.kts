@@ -76,8 +76,19 @@ tasks {
     }
 }
 
+repositories {
+    // Flux Networks is published on CurseForge only.
+    exclusiveContent {
+        forRepository { maven("https://cursemaven.com") { name = "CurseMaven" } }
+        filter { includeGroup("curse.maven") }
+    }
+}
+
 // SQLite for the history: xerial sqlite-jdbc, repackaged by :sqlite-library (ADR 0014).
 dependencies {
+    // Integrations compile against the tested version; they are never bundled (ADR 0010).
+    // Flux Networks 7.2.1.15 (FluxNetworks-1.20.1-7.2.1.15.jar, CurseForge file 5234697).
+    "modCompileOnly"("curse.maven:flux-networks-248020:5234697")
     implementation(project(":sqlite-library"))
     "jarJar"(project(":sqlite-library"))
 }
