@@ -4,12 +4,10 @@ import { createRoot } from "react-dom/client";
 import "./i18n";
 import "./index.css";
 import { App } from "./App";
+import { initTheme } from "./lib/theme";
 
-// Follow the system's light or dark preference (shadcn's `.dark` class).
-const dark = window.matchMedia("(prefers-color-scheme: dark)");
-const applyTheme = () => document.documentElement.classList.toggle("dark", dark.matches);
-applyTheme();
-dark.addEventListener("change", applyTheme);
+// Light or dark: the player's setting once loaded, the system preference until then.
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } },

@@ -1,7 +1,7 @@
-import { ActivityIcon, BoxesIcon, LogOutIcon, ServerIcon, UsersIcon } from "lucide-react";
+import { ActivityIcon, BoxesIcon, LogOutIcon, ServerIcon, SettingsIcon, UsersIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink } from "react-router";
+import { Link, NavLink } from "react-router";
 import { useLive } from "@/api/live";
 import { type Session, useLogout } from "@/api/session";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +34,14 @@ export function AppShell({ session, children }: { session: Session; children: Re
           <span className="font-semibold tracking-tight">{t("app.name")}</span>
           <StatusPill state={live.status === "reconnecting" ? "unknown" : overall} />
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden text-sm sm:inline">{session.player.name}</span>
+            <Link
+              to="/settings"
+              className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              aria-label={t("settings.open")}
+            >
+              <SettingsIcon className="size-4 text-muted-foreground" aria-hidden />
+              <span className="hidden sm:inline">{session.player.name}</span>
+            </Link>
             <Badge variant={session.role === "admin" ? "default" : "secondary"}>
               {t(`session.role.${session.role}`)}
             </Badge>

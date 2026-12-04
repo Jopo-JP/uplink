@@ -152,5 +152,18 @@
     "copy": "Copy token",
     "done": "Done",
     "usage": "Send it as the header Authorization: Bearer <token>."
+  },
+  "settings": {
+    "open": "Your settings",
+    "title": "Your settings",
+    "explain": "Only for you. Saved on this server for your player, so they follow you to every device.",
+    "theme": "Theme",
+    "themes": {
+      "system": "Like this device",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "startPage": "Start page",
+    "saveFailed": "Could not save. Try again."
   }
 }

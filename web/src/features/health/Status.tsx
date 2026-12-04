@@ -27,7 +27,7 @@ export function StatusPill({ state, className }: { state: HealthState; className
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-sm font-medium",
+        "inline-flex items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1 text-sm font-medium",
         TONE[state].soft,
         className,
       )}
