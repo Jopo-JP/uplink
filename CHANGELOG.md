@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0](https://github.com/Jopo-JP/uplink/compare/v0.4.0...v0.5.0) (2026-12-04)
+
+
+### Features
+
+* **api:** apply the Flux network visibility to history series ([f2371eb](https://github.com/Jopo-JP/uplink/commit/f2371eb833519da6249dd8620b9239cf3e141896))
+* **api:** serve integrations and the visible Flux networks ([8e94f3e](https://github.com/Jopo-JP/uplink/commit/8e94f3ee62ddead1966dda2e3ae84efd4aa1c762))
+* **common:** detect and isolate integrations ([ee1df54](https://github.com/Jopo-JP/uplink/commit/ee1df5471adfdbb47ea6b8166ae895b62f97f3d9))
+* **common:** model Flux networks without Flux classes ([5b220d6](https://github.com/Jopo-JP/uplink/commit/5b220d66213c9f12ebabf5d382bb5d412a7c89fc))
+* **common:** record integration gauges in the history ([1087714](https://github.com/Jopo-JP/uplink/commit/1087714ce425dd3bcfcdcf10814470dc012ac7ae))
+* **integration-flux-networks:** decide which networks a player may see ([9dd47de](https://github.com/Jopo-JP/uplink/commit/9dd47de16f237fed193663035aa1822ef906ae8c))
+* **integration-flux-networks:** define the Flux history series ([ee76c20](https://github.com/Jopo-JP/uplink/commit/ee76c20843b3a441136f68340635d0a0b9456540))
+* **integration-flux-networks:** read Flux Networks 7.2.1.15 networks ([bfc8870](https://github.com/Jopo-JP/uplink/commit/bfc8870ad3862c29f0694d521df0f56529845e50))
+* **mod:** start integrations and sample Flux networks ([e9bf708](https://github.com/Jopo-JP/uplink/commit/e9bf708fddbaa7c72d9e059d04d1b4d56dafd656))
+* **web:** add a runtime-axis chart built on uPlot ([0b1731e](https://github.com/Jopo-JP/uplink/commit/0b1731e1f4d12bbb906412e3d4b2f3340e440614))
+* **web:** add the Flux page with network history ([0fd7993](https://github.com/Jopo-JP/uplink/commit/0fd799368fa91348b3138e65de7b62a2d093a1a8))
+* **web:** format energy with SI prefixes ([f92f81d](https://github.com/Jopo-JP/uplink/commit/f92f81dce76e271fcde9f25f2ba3ee6bea9387dc))
+
 ## [0.4.0](https://github.com/Jopo-JP/uplink/compare/v0.3.0...v0.4.0) (2026-12-04)
 
 
