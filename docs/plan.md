@@ -85,11 +85,16 @@ runtime; `GET /api/v1/history?series=…` returns one series' buckets on the run
 UTC time), choosing the finest resolution that covers the range (at most 1500 points, 5000 when
 requested explicitly); gauges as count/mean/min/max, counters as delta/rate, histograms with
 p50/p95/p99. Player access and the `server:read` token scope; 503 when the history is off. The
-dev server records a real history from its simulated ticks.
+dev server records a real history from its simulated ticks. Storage budget (#29):
+`history.maxSizeMb` (default 1024, 0 = no limit), checked once per minute on the writer thread;
+warning at 80 %, over the budget the oldest buckets of the finest non-empty tier are deleted
+in quarter steps down to 90 % (at most 20 steps per check, the coarsest tier is never thinned),
+recorded in the `thinning` table (schema v3); automatic resolution falls back to coarser tiers
+where fine buckets are gone; size and thinned buckets in `/uplink status`.
 
 Open next steps, in order:
 
-1. [ ] Storage budget and thinning (#29), online backup (#30).
+1. [ ] Online backup of the history database (#30), then close M4 with `Release-As: 0.4.0`.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 

@@ -15,7 +15,8 @@ one with the defaults. The file holds settings only, never secrets.
     "trustedProxies": []
   },
   "history": {
-    "enabled": true
+    "enabled": true,
+    "maxSizeMb": 1024
   }
 }
 ```
@@ -31,6 +32,7 @@ one with the defaults. The file holds settings only, never secrets.
 | `web.trustedProxies` | `[]` | next start | IP addresses or CIDR ranges of your reverse proxies, e.g. `["127.0.0.1"]` or `["172.18.0.0/16"]`. Only requests from these addresses may set `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`; Uplink ignores these headers from everyone else. |
 
 | `history.enabled` | `true` | next start | Record long-term history in `<world>/uplink/history.db` (SQLite). `false` leaves the file untouched. |
+| `history.maxSizeMb` | `1024` | next start | Storage budget of the history in MiB; `0` means no limit. Uplink warns at 80 % and, when the budget is reached, thins out the finest resolutions first (see below). |
 
 "next start" means the next dedicated server start, or the next time a singleplayer world is
 opened. The settings catalog in the code (`Settings.ALL`) is the source for this table.
@@ -105,4 +107,17 @@ Because ages count active runtime, a server that is off for a month loses no his
 bucket also stores its real (UTC) time and the server start it belongs to. When the server
 stops, the unfinished minute, hour and day are saved and continued after the next start; after a
 crash at most the last minute is missing from the coarse resolutions.
+
+### Storage budget
+
+`history.maxSizeMb` limits the space the history uses (checked once per minute). At 80 % Uplink
+logs a warning. When the budget is reached, it deletes the oldest buckets of the finest
+resolution that still has data (seconds first, then minutes, then hours) until the history is
+back at 90 %. Daily buckets are never thinned out, so the long-term overview stays complete;
+if they alone exceed the budget, Uplink logs a warning and keeps them. Every thinning step is
+recorded in the database, and `/uplink status` shows the size and how many buckets were
+thinned. Freed space is reused; the file does not shrink.
+
+Charts ask for the finest resolution that still covers the chosen time range, so thinned or
+expired seconds and minutes fall back to the next coarser resolution automatically.
 
