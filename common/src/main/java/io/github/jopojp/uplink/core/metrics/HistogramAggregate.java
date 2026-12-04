@@ -10,7 +10,8 @@ import java.util.Objects;
  * Histograms of the same schema merge exactly; percentiles are interpolated within buckets and
  * never averaged from other percentiles.
  */
-public record HistogramAggregate(BucketSchema schema, List<Long> counts, long count, double sum, double max) {
+public record HistogramAggregate(BucketSchema schema, List<Long> counts, long count, double sum, double max)
+        implements Aggregate {
     public HistogramAggregate {
         Objects.requireNonNull(schema, "schema");
         counts = List.copyOf(counts);
@@ -84,5 +85,13 @@ public record HistogramAggregate(BucketSchema schema, List<Long> counts, long co
             seen += inBucket;
         }
         return max;
+    }
+
+    @Override
+    public Aggregate mergeWith(Aggregate other) {
+        if (!(other instanceof HistogramAggregate same)) {
+            throw new IllegalArgumentException("cannot merge " + getClass().getSimpleName() + " with " + other);
+        }
+        return merge(same);
     }
 }
