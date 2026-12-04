@@ -182,6 +182,15 @@ echo "instance key -> mode $mode"
 docker exec "$name" test -s /data/world/uplink/history.db || fail "world/uplink/history.db was not created"
 echo "history -> world/uplink/history.db"
 
+backup=$(rcon uplink history backup)
+echo "/uplink history backup -> $backup"
+for _ in $(seq 1 30); do
+  backup_file=$(docker exec "$name" sh -c 'ls /data/world/uplink/backups/history-*.db 2>/dev/null' || true)
+  [[ -n "$backup_file" ]] && break
+  sleep 1
+done
+[[ -n "$backup_file" ]] || fail "/uplink history backup wrote no file: $backup"
+
 docker stop -t 120 "$name" >/dev/null
 logs=$(docker logs "$name" 2>&1)
 grep -q "Uplink stopped" <<<"$logs" || fail "no 'Uplink stopped' in the shutdown log"
@@ -196,14 +205,16 @@ fi
 history_dir=$(mktemp -d)
 docker cp "$name:/data/world/uplink/." "$history_dir" >/dev/null
 db="$history_dir/history.db"
+backup_check=$(sqlite3 "$history_dir/backups/$(basename "$backup_file")" "PRAGMA integrity_check; SELECT count(*) FROM sessions")
 seconds=$(sqlite3 "$db" "SELECT count(*) FROM samples s JOIN series r ON r.id = s.series WHERE r.name = 'tps' AND tier = 0")
 minutes=$(sqlite3 "$db" "SELECT count(*) FROM samples s JOIN series r ON r.id = s.series WHERE r.name = 'mspt' AND tier = 1")
 runtime=$(sqlite3 "$db" "SELECT value FROM meta WHERE key = 'runtime'")
 stopped=$(sqlite3 "$db" "SELECT count(*) FROM sessions WHERE stopped_at IS NOT NULL")
 rm -rf "$history_dir"
+[[ "$backup_check" == ok$'\n'[1-9]* ]] || fail "history backup is not a valid database: $backup_check"
 (( seconds > 0 && minutes > 0 && runtime >= seconds && stopped == 1 )) ||
   fail "history incomplete: $seconds tps seconds, $minutes mspt minutes, runtime $runtime, $stopped stopped sessions"
-echo "history -> $seconds s of TPS, runtime $runtime s, session closed"
+echo "history -> $seconds s of TPS, runtime $runtime s, session closed, backup valid"
 
 docker rm "$name" >/dev/null
 echo "Smoke test passed: $target"
