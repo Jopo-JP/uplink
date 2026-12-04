@@ -82,6 +82,8 @@ For scripts and monitoring, admins create API tokens in game:
 /uplink token revoke <id>              revoke a token
 ```
 
+- Admins can also manage tokens on the **Server** page of the web UI (create with an optional
+  expiry, list, revoke).
 - The token (`uplink_<id>_<secret>`) is shown **once**, only to the player who created it; click
   it to copy. The server console cannot create tokens because its output goes to the server log.
 - Send it as `Authorization: Bearer <token>`. Tokens in URLs or cookies are ignored.

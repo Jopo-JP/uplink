@@ -61,9 +61,9 @@ Open next steps, in order:
    "Tiefenschnitt", canon) as theme variants in separate branches with real data (#20); see
    `web/.impeccable/surfaces/src-app-tsx.md`. API tokens (part of #23): `uplink_<id>_<secret>`,
    HMAC in the shared credential store, `Authorization: Bearer` only, scope `server:read` on the read
-   endpoints and the event stream, `/uplink token create|list|revoke` (players only for create).
-   Then token management in the web UI (#23), personal settings (#22), Playwright E2E (#25);
-   spark source (#55).
+   endpoints and the event stream, `/uplink token create|list|revoke` (players only for create),
+   token management for admins in the API and web UI (#23). Router supports `{name}` path
+   parameters. Next: personal settings (#22), Playwright E2E (#25); spark source (#55).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
