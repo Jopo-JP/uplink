@@ -33,7 +33,12 @@ public final class Settings {
             new Setting(
                     "history.enabled",
                     Apply.RESTART,
-                    "Record long-term history in <world>/uplink/history.db. Off leaves the file untouched."));
+                    "Record long-term history in <world>/uplink/history.db. Off leaves the file untouched."),
+            new Setting(
+                    "history.maxSizeMb",
+                    Apply.RESTART,
+                    "Storage budget of the history in MiB (0 = no limit). Uplink warns at 80 % and, when"
+                            + " the budget is reached, thins out the finest resolutions first."));
 
     private Settings() {}
 }

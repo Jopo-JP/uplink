@@ -42,7 +42,7 @@ public final class ConfigLoader {
             .serializeNulls()
             .create();
     private static final Set<String> TOP_LEVEL = Set.of("schemaVersion", "web", "history");
-    private static final Set<String> HISTORY = Set.of("enabled");
+    private static final Set<String> HISTORY = Set.of("enabled", "maxSizeMb");
     private static final Set<String> WEB = Set.of("enabled", "bind", "port", "publicUrl", "trustedProxies");
 
     private final ConfigMigrations migrations;
@@ -209,10 +209,19 @@ public final class ConfigLoader {
                 problems.add(invalid("history.enabled", value, "true or false"));
             }
         }
+        int maxSizeMb = UplinkConfig.History.defaults().maxSizeMb();
+        value = history.get("maxSizeMb");
+        if (value != null) {
+            if (isInt(value) && value.getAsInt() >= 0) {
+                maxSizeMb = value.getAsInt();
+            } else {
+                problems.add(invalid("history.maxSizeMb", value, "0 (no limit) or a positive number of MiB"));
+            }
+        }
 
         return new UplinkConfig(
                 new UplinkConfig.Web(enabled, bind, port, publicUrl, trustedProxies),
-                new UplinkConfig.History(historyEnabled));
+                new UplinkConfig.History(historyEnabled, maxSizeMb));
     }
 
     /** The JSON written for {@code config}, in a stable order. */
@@ -230,6 +239,7 @@ public final class ConfigLoader {
         json.add("web", web);
         JsonObject history = new JsonObject();
         history.addProperty("enabled", config.history().enabled());
+        history.addProperty("maxSizeMb", config.history().maxSizeMb());
         json.add("history", history);
         return json;
     }

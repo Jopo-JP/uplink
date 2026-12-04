@@ -29,10 +29,25 @@ public record UplinkConfig(Web web, History history) {
      * Long-term history in {@code <world>/uplink/history.db}.
      *
      * @param enabled record history; off keeps the database file untouched
+     * @param maxSizeMb storage budget in MiB (0 = no limit); when reached, the finest resolutions
+     *     are thinned out first
      */
-    public record History(boolean enabled) {
+    public record History(boolean enabled, int maxSizeMb) {
+        public static final int DEFAULT_MAX_SIZE_MB = 1024;
+
+        public History {
+            if (maxSizeMb < 0) {
+                throw new IllegalArgumentException("maxSizeMb must not be negative");
+            }
+        }
+
         public static History defaults() {
-            return new History(true);
+            return new History(true, DEFAULT_MAX_SIZE_MB);
+        }
+
+        /** The budget in bytes; 0 means no limit. */
+        public long maxSizeBytes() {
+            return maxSizeMb * 1024L * 1024L;
         }
     }
 
