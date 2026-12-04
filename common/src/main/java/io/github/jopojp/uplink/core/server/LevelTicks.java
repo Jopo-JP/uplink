@@ -34,6 +34,11 @@ public final class LevelTicks {
         }
     }
 
+    /** The tick statistics per dimension seen so far. */
+    public Map<String, TickStats> all() {
+        return Map.copyOf(byDimension);
+    }
+
     public Optional<TickSnapshot> snapshot(String dimension) {
         return Optional.ofNullable(byDimension.get(dimension)).map(TickStats::snapshot);
     }

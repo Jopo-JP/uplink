@@ -78,6 +78,29 @@ public final class TickStats {
         }
     }
 
+    /**
+     * Ticks finished after the first {@code seen} ticks, for recording history.
+     *
+     * @param total ticks finished so far; pass it as {@code seen} next time
+     * @param durationsMillis durations of the new ticks (at most the last {@value #CAPACITY})
+     * @param paused whether the server is paused right now
+     */
+    public record Recent(long total, double[] durationsMillis, boolean paused) {}
+
+    public Recent since(long seen) {
+        long now = clock.getAsLong();
+        synchronized (this) {
+            int fresh = (int) Math.min(Math.max(0, ticks - seen), size);
+            double[] result = new double[fresh];
+            for (int i = 0; i < fresh; i++) {
+                int index = Math.floorMod(next - fresh + i, CAPACITY);
+                result[i] = durations[index] / 1_000_000.0;
+            }
+            boolean paused = !inTick && ticks > 0 && now - lastEnd > PAUSE_THRESHOLD;
+            return new Recent(ticks, result, paused);
+        }
+    }
+
     public TickSnapshot snapshot() {
         long now = clock.getAsLong();
         synchronized (this) {
