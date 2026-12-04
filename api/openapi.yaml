@@ -233,7 +233,8 @@ paths:
       description: |
         The series in the history database and how much active runtime it covers. The history's
         time axis is active runtime: seconds in which the server ticked. Pauses and downtime do
-        not count.
+        not count. Flux network series (`flux.*`, label `network`) are listed only for networks
+        the caller may see.
       tags: [history]
       security:
         - session: []
@@ -298,6 +299,12 @@ paths:
           description: Dimension id, required for `dimension.*` series.
           schema:
             type: string
+        - name: network
+          in: query
+          required: false
+          description: Flux network id, required for `flux.*` series.
+          schema:
+            type: string
         - name: from
           in: query
           required: false
@@ -343,6 +350,14 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "401":
           $ref: "#/components/responses/Problem"
+        "403":
+          description: |
+            The series belongs to a Flux network the caller may not see (see
+            `GET /api/v1/integrations/flux/networks`). API tokens cannot read Flux series.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "503":
           description: The history is off in the config or disabled after an error.
           content:

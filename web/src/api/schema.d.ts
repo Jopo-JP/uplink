@@ -160,7 +160,8 @@ export interface paths {
          * Recorded history series
          * @description The series in the history database and how much active runtime it covers. The history's
          *     time axis is active runtime: seconds in which the server ticked. Pauses and downtime do
-         *     not count.
+         *     not count. Flux network series (`flux.*`, label `network`) are listed only for networks
+         *     the caller may see.
          */
         get: operations["listHistorySeries"];
         put?: never;
@@ -1026,6 +1027,8 @@ export interface operations {
                 series: string;
                 /** @description Dimension id, required for `dimension.*` series. */
                 dimension?: string;
+                /** @description Flux network id, required for `flux.*` series. */
+                network?: string;
                 /** @description Start in seconds of active runtime (inclusive). Default `to - 3600`. */
                 from?: number;
                 /** @description End in seconds of active runtime (exclusive). Default the current runtime. */
@@ -1084,6 +1087,18 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            /**
+             * @description The series belongs to a Flux network the caller may not see (see
+             *     `GET /api/v1/integrations/flux/networks`). API tokens cannot read Flux series.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The history is off in the config or disabled after an error. */
             503: {
                 headers: {
