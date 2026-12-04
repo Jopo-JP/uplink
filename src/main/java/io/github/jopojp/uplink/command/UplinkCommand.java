@@ -71,6 +71,7 @@ public final class UplinkCommand {
                                         var history = database.status();
                                         return history.enabled()
                                                 ? "History: recording (schema " + history.schemaVersion() + ", "
+                                                        + UplinkMod.historyRuntime() + " s recorded, "
                                                         + history.droppedWrites() + " writes dropped)"
                                                 : "History: disabled, " + history.reason();
                                     })

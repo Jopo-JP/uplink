@@ -11,7 +11,9 @@ import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.history.HistoryDatabase;
+import io.github.jopojp.uplink.core.history.HistoryRecording;
 import io.github.jopojp.uplink.core.history.HistorySchema;
+import io.github.jopojp.uplink.core.history.Tier;
 import io.github.jopojp.uplink.core.http.ApiRoutes;
 import io.github.jopojp.uplink.core.http.ApiServices;
 import io.github.jopojp.uplink.core.http.EventHub;
@@ -29,6 +31,7 @@ import io.github.jopojp.uplink.core.server.WorldSnapshot;
 import io.github.jopojp.uplink.core.security.InstanceKey;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -89,6 +92,7 @@ public final class UplinkMod {
     private static volatile WorldSampler worldSampler = new WorldSampler();
     private static volatile WebServer webServer;
     private static volatile HistoryDatabase history;
+    private static volatile HistoryRecording recording;
     private static volatile EventHub events;
     private static volatile String webServerUrl;
 
@@ -244,16 +248,36 @@ public final class UplinkMod {
                 }
             });
             LOGGER.info("History: {} (schema {})", file, database.status().schemaVersion());
+            WorldSampler sampler = worldSampler;
+            recording = HistoryRecording.start(
+                    database,
+                    Tier.DEFAULTS,
+                    version,
+                    tickStats,
+                    () -> sampler.levelTicks().all(),
+                    () -> sampler.state().get(),
+                    Clock.systemUTC());
         }
         history = database;
     }
 
     private static void closeHistory() {
+        HistoryRecording active = recording;
+        recording = null;
+        if (active != null) {
+            active.close();
+        }
         HistoryDatabase database = history;
         history = null;
         if (database != null) {
             database.close();
         }
+    }
+
+    /** Seconds of active runtime in the history so far (0 when not recording). */
+    public static long historyRuntime() {
+        HistoryRecording active = recording;
+        return active == null ? 0 : active.recorder().runtime();
     }
 
     /** The history database while a server runs; empty when off in the config. */

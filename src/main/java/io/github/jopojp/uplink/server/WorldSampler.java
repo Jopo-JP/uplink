@@ -26,6 +26,11 @@ public final class WorldSampler {
         return state;
     }
 
+    /** Tick measurements per dimension, for the history. */
+    public LevelTicks levelTicks() {
+        return levelTicks;
+    }
+
     public void levelTickStarted(ServerLevel level) {
         levelTicks.started(id(level));
     }
