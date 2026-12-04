@@ -24,7 +24,8 @@ The admin role needs both:
 ```
 
 These commands work from the server console, for operators with level 4 and for the
-singleplayer host. Grants and revokes are announced to operators and written to the server log.
+singleplayer host. The same goes for `/uplink status` and `/uplink history backup` (see
+[configuration.md](configuration.md#backups)). Grants and revokes are announced to operators and written to the server log.
 
 Losing operator level 4 removes admin access within one second, even with a grant. Removing the
 grant takes effect on the next request.

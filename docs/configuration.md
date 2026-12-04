@@ -67,8 +67,9 @@ only by the server user (mode `600` where the file system supports it). Uplink n
 
 - Logins and API tokens are stored in the world only as HMAC hashes made with this key. The key
   stays **outside the world**, so a copied world carries no usable logins or tokens.
-- **Moving a server:** copy `config/uplink/instance.key` together with the world, otherwise
-  everyone has to log in again and API tokens must be recreated.
+- **Moving a server or restoring a backup:** copy `config/uplink/instance.key` together with the
+  world, otherwise everyone has to log in again and API tokens must be recreated. Back up both
+  as one unit.
 - **Log everyone out:** stop the server, delete `instance.key`, start again. Uplink creates a new
   key and deletes all logins and tokens. Restoring a world backup from before that also needs
   this step again.
@@ -120,4 +121,31 @@ thinned. Freed space is reused; the file does not shrink.
 
 Charts ask for the finest resolution that still covers the chosen time range, so thinned or
 expired seconds and minutes fall back to the next coarser resolution automatically.
+
+### Backups
+
+While the server runs, `history.db` changes every second and part of it sits in the `-wal`
+file, so a plain file copy can be inconsistent. For a consistent copy run (server console,
+operators with level 4 and the singleplayer host):
+
+```text
+/uplink history backup
+```
+
+Uplink copies the database with SQLite's online backup in the background, without pausing the
+server, to `<world>/uplink/backups/history-<UTC time>.db`, and keeps the newest three. World
+backup tools pick these files up with the world. A stopped server's `history.db` is always
+consistent and can be copied directly.
+
+**Restore unit:** the world folder together with `config/uplink/instance.key`. The history needs
+no key, but logins, API tokens and admin grants in the world are bound to it (see
+[Instance key](#instance-key)); restoring the world without the matching key logs everyone out.
+
+**Restoring the history** from a backup:
+
+1. Stop the server.
+2. Delete `<world>/uplink/history.db` and, if present, `history.db-wal` and `history.db-shm`.
+3. Copy the backup to `<world>/uplink/history.db`.
+4. Start the server. The runtime axis continues from the backup; seconds recorded after it are
+   gone.
 
