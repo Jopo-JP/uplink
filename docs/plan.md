@@ -71,11 +71,14 @@ client-side routes, strict self-only CSP (#18).
 on all four targets) and the history database (#26): `<world>/uplink/history.db` in WAL mode, one
 writer thread with a bounded, non-blocking queue, separate read connection, ordered migrations in
 transactions, newer schemas left untouched, failures (driver, broken file, 5 write errors in a
-row) disable the history only, `history.enabled` setting, status in `/uplink status`.
+row) disable the history only, `history.enabled` setting, status in `/uplink status`. Metric model
+(#27): series definitions with type, unit, source and bounded labels (`Metrics`), mergeable
+gauge/counter (with resets)/histogram aggregates, bucket schema `TICK_MS_V1`, percentiles
+interpolated in buckets, explicit conversion between bucket schemas.
 
 Open next steps, in order:
 
-1. [ ] Metric model and histogram buckets (#27), tiered aggregation on the runtime axis (#28).
+1. [ ] Tiered aggregation on the runtime axis (#28): record the metrics, 1 s/1 min/1 h/1 d tiers.
 2. [ ] Storage budget and thinning (#29), online backup (#30).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
