@@ -7,6 +7,7 @@ import { Readouts, Section } from "@/components/data/Readouts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDuration, formatGiB, formatPercent } from "@/lib/format";
+import { TokensSection } from "./TokensSection";
 
 export function ServerPage({ session }: { session: Session }) {
   const { t } = useTranslation();
@@ -69,6 +70,7 @@ export function ServerPage({ session }: { session: Session }) {
         </Section>
       </div>
 
+      {admin && <TokensSection />}
       {admin && <ModList />}
     </div>
   );
