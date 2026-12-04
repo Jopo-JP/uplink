@@ -1,9 +1,11 @@
 package io.github.jopojp.uplink.core.http;
 
+import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.auth.Scopes;
 import io.github.jopojp.uplink.core.history.HistoryQueries;
 import io.github.jopojp.uplink.core.history.HistoryRecorder;
 import io.github.jopojp.uplink.core.history.Tier;
+import io.github.jopojp.uplink.core.integration.flux.FluxSeries;
 import io.github.jopojp.uplink.core.metrics.CounterAggregate;
 import io.github.jopojp.uplink.core.metrics.GaugeAggregate;
 import io.github.jopojp.uplink.core.metrics.HistogramAggregate;
@@ -42,7 +44,10 @@ public final class HistoryRoutes {
                                 .toList());
                 body.put(
                         "series",
-                        list.series().stream().map(HistoryRoutes::series).toList());
+                        list.series().stream()
+                                .filter(key -> visible(key, request, services))
+                                .map(HistoryRoutes::series)
+                                .toList());
                 return Response.json(200, body);
             } catch (Exception e) {
                 return failed(e);
@@ -62,6 +67,9 @@ public final class HistoryRoutes {
                 Map<String, String> labels = new HashMap<>(query);
                 labels.keySet().removeAll(RESERVED);
                 HistoryRecorder.SeriesKey key = HistoryQueries.key(name, labels);
+                if (!visible(key, request, services)) {
+                    return Response.problem(403, "You may not see this series");
+                }
                 HistoryQueries.Result result =
                         history.get().query(key, number(query, "from"), number(query, "to"), query.get("resolution"));
                 Map<String, Object> body = new LinkedHashMap<>();
@@ -83,6 +91,13 @@ public final class HistoryRoutes {
                 return failed(e);
             }
         });
+    }
+
+    /** Flux series follow the network's visibility (#32); everything else is server data. */
+    private static boolean visible(HistoryRecorder.SeriesKey key, Request request, ApiServices services) {
+        Optional<Principal> viewer = request.principal();
+        boolean admin = viewer.map(services.isAdmin()::test).orElse(false);
+        return FluxSeries.visible(key, services.flux().networks(), viewer.map(Principal::id), admin);
     }
 
     private static Optional<HistoryQueries> available(ApiServices services) {

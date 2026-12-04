@@ -83,6 +83,13 @@ class ApiContractTest {
                                     Metrics.DIMENSION_TICK_MS, Map.of("dimension", "minecraft:overworld")),
                             HistogramAggregate.empty(Metrics.TICK_MS_V1).add(3).add(12)));
         }
+        for (String network : List.of("1", "3")) { // own private network, foreign private network
+            recorder.recordSecond(
+                    Instant.now(),
+                    Map.of(
+                            new HistoryRecorder.SeriesKey(Metrics.FLUX_ENERGY_STORED, Map.of("network", network)),
+                            GaugeAggregate.EMPTY.add(250_000)));
+        }
         recorder.close(Instant.now());
         assertTrue(history.flush(java.time.Duration.ofSeconds(10)));
         HistoryQueries queries = new HistoryQueries(history, Tier.DEFAULTS, recorder::runtime);
@@ -243,6 +250,22 @@ class ApiContractTest {
         assertTrue(response.body().contains("\"Spawn grid\"") && response.body().contains("\"yourAccess\":\"public\""));
         assertFalse(response.body().contains("Secret vault"), "a foreign private network leaked: " + response.body());
         assertFalse(response.body().contains("\"id\":3"), response.body());
+    }
+
+    @Test
+    void fluxHistoryFollowsTheNetworkVisibility() throws Exception {
+        HttpResponse<String> series = send(authorized, "GET", "/api/v1/history/series");
+        assertTrue(series.body().contains("\"network\":\"1\""), series.body());
+        assertFalse(series.body().contains("\"network\":\"3\""), "foreign network listed: " + series.body());
+
+        HttpResponse<String> own = send(authorized, "GET", "/api/v1/history?series=flux.energy.stored&network=1");
+        assertEquals(200, own.statusCode(), own.body());
+        ApiContract.assertMatches("GET", "/api/v1/history", own);
+
+        HttpResponse<String> foreign = send(authorized, "GET", "/api/v1/history?series=flux.energy.stored&network=3");
+        assertEquals(403, foreign.statusCode(), foreign.body());
+        ApiContract.assertMatches("GET", "/api/v1/history", foreign);
+        assertFalse(foreign.body().contains("250000"));
     }
 
     @Test
