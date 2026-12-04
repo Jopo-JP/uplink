@@ -10,7 +10,7 @@
 # container the web UI (index.html with CSP), GET /api/v1/health, that /api/v1/server/tick and
 # /api/v1/events need a login, that an unknown Host header is rejected and that a login challenge
 # can be created and polled; admin grant/revoke and world/uplink/admins.json; the credential
-# store's key fingerprint, /uplink sessions revoke and API token rules; the default
+# store's key fingerprint, /uplink sessions revoke and API token rules; the history database; the default
 # config/uplink.json; the instance key (mode 600, never logged). Then stops the server and checks
 # the shutdown log.
 # Loader and dependency versions come from stonecutter.properties.toml.
@@ -85,6 +85,7 @@ status=$(rcon uplink status)
 echo "/uplink status -> $status"
 [[ "$status" == *"Web server: listening on http://127.0.0.1:25580"* ]] || fail "/uplink status returned: $status"
 [[ "$status" =~ Server:\ $loader\ [0-9][^,]*,\ [0-9]+\ mods ]] || fail "/uplink status shows no loader version: $status"
+[[ "$status" == *"History: recording (schema 1, 0 writes dropped)"* ]] || fail "/uplink status shows no history: $status"
 [[ "$status" =~ JVM:\ [0-9]+\.[0-9]\ /\ [0-9]+\.[0-9]\ GiB ]] || fail "/uplink status shows no JVM memory: $status"
 [[ "$status" =~ Players:\ 0/20 ]] || fail "/uplink status shows no player count: $status"
 [[ "$status" =~ minecraft:overworld:\ [1-9][0-9]*\ chunks,\ [0-9]+\ entities,\ tick\ [0-9]+\.[0-9]\ ms ]] ||
@@ -169,6 +170,9 @@ mode=$(docker exec "$name" stat -c %a /data/config/uplink/instance.key 2>/dev/nu
 [[ "$mode" == 600 ]] || fail "instance key missing or not mode 600: '$mode'"
 key=$(docker exec "$name" cat /data/config/uplink/instance.key | tr -d '[:space:]')
 echo "instance key -> mode $mode"
+
+docker exec "$name" test -s /data/world/uplink/history.db || fail "world/uplink/history.db was not created"
+echo "history -> world/uplink/history.db"
 
 docker stop -t 120 "$name" >/dev/null
 logs=$(docker logs "$name" 2>&1)
