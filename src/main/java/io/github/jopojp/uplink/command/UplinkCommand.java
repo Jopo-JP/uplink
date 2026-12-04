@@ -8,6 +8,8 @@ import io.github.jopojp.uplink.core.command.CommandAccess;
 import io.github.jopojp.uplink.core.command.CommandPermissions;
 import io.github.jopojp.uplink.core.command.CommandSender;
 import io.github.jopojp.uplink.core.history.HistoryRecorder;
+import io.github.jopojp.uplink.core.integration.IntegrationStatus;
+import io.github.jopojp.uplink.core.integration.flux.FluxSource;
 import io.github.jopojp.uplink.core.metrics.JvmStats;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.server.WorldSnapshot;
@@ -80,6 +82,11 @@ public final class UplinkCommand {
                                     })
                                     .orElse("History: off in the config");
                             context.getSource().sendSuccess(() -> Component.literal(historyLine), false);
+                            for (IntegrationStatus integration :
+                                    UplinkMod.integrations().statuses()) {
+                                String line = integrationLine(integration);
+                                context.getSource().sendSuccess(() -> Component.literal(line), false);
+                            }
                             context.getSource().sendSuccess(() -> Component.literal(tps), false);
                             JvmStats.Snapshot jvm = JvmStats.snapshot();
                             String memory = String.format(
@@ -150,5 +157,18 @@ public final class UplinkCommand {
                 : String.format(Locale.ROOT, "%.1f of %d MiB", used, storage.budgetBytes() / (1024 * 1024));
         String thinned = storage.thinnedRows() == 0 ? "" : ", " + storage.thinnedRows() + " buckets thinned";
         return recorder.runtime() + " s recorded, " + budget + thinned + ", ";
+    }
+
+    /** E.g. {@code "Flux Networks 7.2.1.15: active, 3 networks"}. */
+    private static String integrationLine(IntegrationStatus status) {
+        String name = status.version() == null ? status.name() : status.name() + " " + status.version();
+        return switch (status.state()) {
+            case NOT_INSTALLED -> status.name() + ": not installed";
+            case ACTIVE -> name + ": active"
+                    + (status.modId().equals(FluxSource.MOD_ID)
+                            ? ", " + UplinkMod.flux().networks().size() + " networks"
+                            : "");
+            case UNSUPPORTED_VERSION, FAILED -> name + ": off, " + status.detail();
+        };
     }
 }

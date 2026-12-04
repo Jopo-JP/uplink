@@ -1,5 +1,8 @@
 package io.github.jopojp.uplink.server;
 
+import io.github.jopojp.uplink.core.integration.Integrations;
+import io.github.jopojp.uplink.core.integration.flux.FluxSource;
+import io.github.jopojp.uplink.core.integration.flux.FluxState;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.server.LevelTicks;
 import io.github.jopojp.uplink.core.server.WorldSnapshot;
@@ -12,15 +15,22 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Samples players and dimensions on the server thread once per second into a {@link WorldState},
- * and measures each dimension's tick. Only cheap in-memory reads; no I/O.
+ * Samples players, dimensions and integration data (Flux networks) on the server thread once per
+ * second, and measures each dimension's tick. Only cheap in-memory reads; no I/O.
  */
 public final class WorldSampler {
     private static final int SAMPLE_TICKS = 20;
 
     private final WorldState state = new WorldState();
     private final LevelTicks levelTicks = new LevelTicks();
+    private final Integrations integrations;
+    private final FluxState flux;
     private int ticksUntilSample;
+
+    public WorldSampler(Integrations integrations, FluxState flux) {
+        this.integrations = integrations;
+        this.flux = flux;
+    }
 
     public WorldState state() {
         return state;
@@ -65,6 +75,11 @@ public final class WorldSampler {
                     tick.map(TickSnapshot::msptMax10s).orElse(null)));
         }
         state.set(new WorldSnapshot(players, server.getMaxPlayers(), dimensions));
+        // Flux reads must run on the server thread; a failure disables only the integration.
+        integrations
+                .active(FluxSource.MOD_ID)
+                .flatMap(handle -> handle.call(source -> ((FluxSource) source).networks()))
+                .ifPresent(flux::set);
     }
 
     private static String id(ServerLevel level) {
