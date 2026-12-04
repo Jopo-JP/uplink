@@ -87,7 +87,7 @@ status=$(rcon uplink status)
 echo "/uplink status -> $status"
 [[ "$status" == *"Web server: listening on http://127.0.0.1:25580"* ]] || fail "/uplink status returned: $status"
 [[ "$status" =~ Server:\ $loader\ [0-9][^,]*,\ [0-9]+\ mods ]] || fail "/uplink status shows no loader version: $status"
-[[ "$status" =~ History:\ recording\ \(schema\ 2,\ [0-9]+\ s\ recorded,\ 0\ writes\ dropped\) ]] ||
+[[ "$status" =~ History:\ recording\ \(schema\ 3,\ [0-9]+\ s\ recorded,\ [0-9.]+\ of\ 1024\ MiB,\ 0\ writes\ dropped\) ]] ||
   fail "/uplink status shows no history: $status"
 [[ "$status" =~ JVM:\ [0-9]+\.[0-9]\ /\ [0-9]+\.[0-9]\ GiB ]] || fail "/uplink status shows no JVM memory: $status"
 [[ "$status" =~ Players:\ 0/20 ]] || fail "/uplink status shows no player count: $status"
@@ -171,6 +171,7 @@ echo "api tokens -> console refused, invalid bearer 401"
 
 config=$(docker exec "$name" cat /data/config/uplink.json 2>/dev/null || true)
 grep -q '"schemaVersion": 1' <<<"$config" || fail "config/uplink.json was not written: $config"
+grep -q '"maxSizeMb": 1024' <<<"$config" || fail "config/uplink.json has no history budget: $config"
 echo "config -> written"
 
 mode=$(docker exec "$name" stat -c %a /data/config/uplink/instance.key 2>/dev/null || true)
