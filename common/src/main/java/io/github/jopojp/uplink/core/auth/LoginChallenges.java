@@ -91,6 +91,7 @@ public final class LoginChallenges {
     }
 
     private final Clock clock;
+    private final int maxChallengesPerIp;
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Challenge> bySecret = new HashMap<>();
     private final Map<String, Challenge> byCode = new HashMap<>();
@@ -99,14 +100,20 @@ public final class LoginChallenges {
     private final Deque<Instant> attempts = new ArrayDeque<>();
 
     public LoginChallenges(Clock clock) {
+        this(clock, MAX_CHALLENGES_PER_IP);
+    }
+
+    /** @param maxChallengesPerIp per-IP limit; only test and development servers change it */
+    public LoginChallenges(Clock clock, int maxChallengesPerIp) {
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.maxChallengesPerIp = maxChallengesPerIp;
     }
 
     public synchronized CreateResult create(String ip) {
         Instant now = clock.instant();
         cleanUp(now);
         Deque<Instant> recent = createdByIp.computeIfAbsent(ip, key -> new ArrayDeque<>());
-        if (recent.size() >= MAX_CHALLENGES_PER_IP) {
+        if (recent.size() >= maxChallengesPerIp) {
             return new RateLimited(Duration.between(now, recent.peekFirst().plus(CHALLENGE_WINDOW)));
         }
         if (bySecret.size() >= MAX_PENDING) {
