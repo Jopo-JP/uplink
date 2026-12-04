@@ -113,7 +113,7 @@ public final class DevApiServer {
         // A real history, recorded live from the simulated ticks and world.
         HistoryDatabase historyDatabase = HistoryDatabase.open(dir.resolve("history.db"), HistorySchema.MIGRATIONS);
         HistoryRecording recording = HistoryRecording.start(
-                historyDatabase, Tier.DEFAULTS, "dev", ticks, Map::of, world::get, Clock.systemUTC());
+                historyDatabase, Tier.DEFAULTS, "dev", 0, ticks, Map::of, world::get, Clock.systemUTC());
         HistoryQueries history = new HistoryQueries(historyDatabase, Tier.DEFAULTS, recording.recorder()::runtime);
         ServerFacts facts = new ServerFacts(
                 "1.20.1",

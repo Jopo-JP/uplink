@@ -35,7 +35,8 @@ import org.slf4j.LoggerFactory;
  *       default): when it completes, it is merged into the matching bucket of every coarse tier.
  *       A partial bucket is merged on {@link #close}; after a crash at most that bucket is missing
  *       from the coarse tiers (tier 0 still has its seconds).
- *   <li>Retention prunes by runtime once per coarse bucket and on close.
+ *   <li>Retention prunes by runtime once per coarse bucket and on close; then the storage budget
+ *       is enforced ({@link HistoryBudget}).
  * </ul>
  *
  * <p>Call {@link #recordSecond} and {@link #close} from one thread. Database work runs on the
@@ -67,12 +68,22 @@ public final class HistoryRecorder {
         }
     }
 
+    /**
+     * Storage as of the last budget check (once per minute and on close).
+     *
+     * @param budgetBytes 0 for no limit
+     * @param thinnedRows buckets deleted to stay within the budget since the server started
+     */
+    public record Storage(long usedBytes, long budgetBytes, long thinnedRows) {}
+
     /** One stored bucket. */
     public record Point(long runtime, Instant time, long session, Aggregate aggregate) {}
 
     private final HistoryDatabase database;
     private final List<Tier> tiers;
     private final long session;
+    private final HistoryBudget budget;
+    private volatile Storage storage;
     /** Writer thread only. */
     private final Map<SeriesKey, Long> seriesIds = new HashMap<>();
 
@@ -84,8 +95,10 @@ public final class HistoryRecorder {
     private Instant bucketTime;
     private boolean closed;
 
-    private HistoryRecorder(HistoryDatabase database, List<Tier> tiers, long session, long runtime) {
+    private HistoryRecorder(HistoryDatabase database, List<Tier> tiers, long session, long runtime, long budgetBytes) {
         this.database = database;
+        this.budget = new HistoryBudget(budgetBytes);
+        this.storage = new Storage(0, budgetBytes, 0);
         this.tiers = tiers;
         this.session = session;
         this.runtime = runtime;
@@ -99,6 +112,12 @@ public final class HistoryRecorder {
      * @param tiers tier 0 first; every coarser tier's bucket is a multiple of tier 1's
      */
     public static HistoryRecorder start(HistoryDatabase database, List<Tier> tiers, Instant now, String version) {
+        return start(database, tiers, now, version, 0);
+    }
+
+    /** @param budgetBytes storage budget, 0 for no limit ({@link HistoryBudget}) */
+    public static HistoryRecorder start(
+            HistoryDatabase database, List<Tier> tiers, Instant now, String version, long budgetBytes) {
         validate(tiers);
         long runtime = 0;
         long session = 1;
@@ -126,7 +145,7 @@ public final class HistoryRecorder {
                 }
             });
         }
-        return new HistoryRecorder(database, List.copyOf(tiers), session, runtime);
+        return new HistoryRecorder(database, List.copyOf(tiers), session, runtime, budgetBytes);
     }
 
     private static void validate(List<Tier> tiers) {
@@ -154,6 +173,10 @@ public final class HistoryRecorder {
         return session;
     }
 
+    public Storage storage() {
+        return storage;
+    }
+
     /** Records one active second. Never blocks; writes are dropped if the queue is full. */
     public void recordSecond(Instant time, Map<SeriesKey, Aggregate> samples) {
         if (closed) {
@@ -165,7 +188,7 @@ public final class HistoryRecorder {
         long persisted = runtime;
         write(connection -> {
             for (Map.Entry<SeriesKey, Aggregate> sample : copy.entrySet()) {
-                replace(connection, seriesId(connection, sample.getKey()), 0, second, time, sample.getValue());
+                replace(connection, seriesId(connection, sample.getKey(), second), 0, second, time, sample.getValue());
             }
             storeRuntime(connection, persisted);
         });
@@ -176,7 +199,7 @@ public final class HistoryRecorder {
         }
         copy.forEach((key, aggregate) -> bucket.merge(key, aggregate, Aggregate::mergeWith));
         if (runtime % tiers.get(1).seconds() == 0) {
-            flushBucket();
+            flushBucket(time);
         }
     }
 
@@ -185,7 +208,7 @@ public final class HistoryRecorder {
         if (closed) {
             return;
         }
-        flushBucket();
+        flushBucket(time);
         long persisted = runtime;
         database.submit(connection -> {
             storeRuntime(connection, persisted);
@@ -199,9 +222,10 @@ public final class HistoryRecorder {
         closed = true;
     }
 
-    private void flushBucket() {
+    /** @param now time of the latest sample, for the thinning record */
+    private void flushBucket(Instant now) {
         if (bucket.isEmpty()) {
-            prune();
+            prune(now);
             return;
         }
         Map<SeriesKey, Aggregate> done = bucket;
@@ -210,16 +234,16 @@ public final class HistoryRecorder {
         bucket = new HashMap<>();
         write(connection -> {
             for (Map.Entry<SeriesKey, Aggregate> entry : done.entrySet()) {
-                long series = seriesId(connection, entry.getKey());
+                long series = seriesId(connection, entry.getKey(), start);
                 for (Tier tier : tiers.subList(1, tiers.size())) {
                     merge(connection, series, tier.id(), start - start % tier.seconds(), time, entry.getValue());
                 }
             }
         });
-        prune();
+        prune(now);
     }
 
-    private void prune() {
+    private void prune(Instant time) {
         long now = runtime;
         database.submit(connection -> {
             for (Tier tier : tiers) {
@@ -233,6 +257,10 @@ public final class HistoryRecorder {
                     delete.executeUpdate();
                 }
             }
+            HistoryBudget.Outcome outcome = budget.enforce(connection, tiers, now, time);
+            Storage previous = storage;
+            storage = new Storage(
+                    outcome.usedBytes(), budget.budgetBytes(), previous.thinnedRows() + outcome.thinnedRows());
         });
     }
 
@@ -248,16 +276,18 @@ public final class HistoryRecorder {
         });
     }
 
-    private long seriesId(Connection connection, SeriesKey key) throws SQLException {
+    /** @param runtime the second being written, stored as the series' first if it is new */
+    private long seriesId(Connection connection, SeriesKey key, long runtime) throws SQLException {
         Long cached = seriesIds.get(key);
         if (cached != null) {
             return cached;
         }
         String labels = key.labelText();
-        try (PreparedStatement insert =
-                connection.prepareStatement("INSERT OR IGNORE INTO series (name, labels) VALUES (?, ?)")) {
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT OR IGNORE INTO series (name, labels, first_runtime) VALUES (?, ?, ?)")) {
             insert.setString(1, key.metric().name());
             insert.setString(2, labels);
+            insert.setLong(3, runtime);
             insert.executeUpdate();
         }
         long id = findSeries(connection, key.metric().name(), labels);
@@ -361,6 +391,43 @@ public final class HistoryRecorder {
                 }
             }
             return points;
+        });
+    }
+
+    /**
+     * How far a series reaches back in a tier.
+     *
+     * @param first the series' first recorded second (0 if unknown)
+     * @param oldest start of the oldest stored bucket in the tier, null if there is none
+     */
+    record Coverage(long first, Long oldest) {}
+
+    /** Null if the series was never recorded. */
+    static Coverage coverage(HistoryDatabase database, SeriesKey key, int tier) throws Exception {
+        return database.read(connection -> {
+            long first;
+            long series;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id, coalesce(first_runtime, 0) FROM series WHERE name = ? AND labels = ?")) {
+                query.setString(1, key.metric().name());
+                query.setString(2, key.labelText());
+                try (ResultSet rows = query.executeQuery()) {
+                    if (!rows.next()) {
+                        return null;
+                    }
+                    series = rows.getLong(1);
+                    first = rows.getLong(2);
+                }
+            }
+            try (PreparedStatement query =
+                    connection.prepareStatement("SELECT min(runtime) FROM samples WHERE series = ? AND tier = ?")) {
+                query.setLong(1, series);
+                query.setInt(2, tier);
+                try (ResultSet rows = query.executeQuery()) {
+                    Long oldest = rows.next() && rows.getObject(1) != null ? rows.getLong(1) : null;
+                    return new Coverage(first, oldest);
+                }
+            }
         });
     }
 

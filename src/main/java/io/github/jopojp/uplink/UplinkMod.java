@@ -12,6 +12,7 @@ import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.history.HistoryDatabase;
 import io.github.jopojp.uplink.core.history.HistoryQueries;
+import io.github.jopojp.uplink.core.history.HistoryRecorder;
 import io.github.jopojp.uplink.core.history.HistoryRecording;
 import io.github.jopojp.uplink.core.history.HistorySchema;
 import io.github.jopojp.uplink.core.history.Tier;
@@ -254,6 +255,7 @@ public final class UplinkMod {
                     database,
                     Tier.DEFAULTS,
                     version,
+                    settings.maxSizeBytes(),
                     tickStats,
                     () -> sampler.levelTicks().all(),
                     () -> sampler.state().get(),
@@ -275,10 +277,9 @@ public final class UplinkMod {
         }
     }
 
-    /** Seconds of active runtime in the history so far (0 when not recording). */
-    public static long historyRuntime() {
-        HistoryRecording active = recording;
-        return active == null ? 0 : active.recorder().runtime();
+    /** The running recorder (runtime, storage); empty when not recording. */
+    public static Optional<HistoryRecorder> historyRecorder() {
+        return Optional.ofNullable(recording).map(HistoryRecording::recorder);
     }
 
     /** The history database while a server runs; empty when off in the config. */
