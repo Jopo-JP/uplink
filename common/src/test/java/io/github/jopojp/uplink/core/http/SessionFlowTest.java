@@ -72,6 +72,7 @@ class SessionFlowTest {
                         TestFacts.world(),
                         Optional.of(sessions),
                         Optional.of(login),
+                        Optional.of(tokens),
                         authorizer::isAdmin,
                         events));
         server = WebServers.start(WebServerConfig.defaults().withPort(0), router);
@@ -280,5 +281,62 @@ class SessionFlowTest {
         while (reader.readLine() != null) {
             assertTrue(System.nanoTime() < deadline, "stream was not closed after the token was revoked");
         }
+    }
+
+    private HttpResponse<String> json(String method, String path, String cookie, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
+                .method(method, HttpRequest.BodyPublishers.ofString(body))
+                .header("Origin", "http://127.0.0.1:" + server.port())
+                .header("X-Uplink-CSRF", "1")
+                .header("Content-Type", "application/json")
+                .header("Cookie", "uplink_session=" + cookie)
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void adminsManageTokensInTheApi() throws Exception {
+        grants.grant(ALEX.id(), ALEX.name(), "console", Instant.now());
+        operators.update(Map.of(ALEX.id(), 4));
+        String admin = sessions.issue(ALEX, true);
+
+        HttpResponse<String> created = json(
+                "POST",
+                "/api/v1/tokens",
+                admin,
+                "{\"name\":\"grafana\",\"scopes\":[\"server:read\"],\"expiresInDays\":30}");
+        assertEquals(201, created.statusCode(), created.body());
+        ApiContract.assertMatches("POST", "/api/v1/tokens", created);
+        String token = created.body().replaceAll(".*\"token\":\"(uplink_[^\"]+)\".*", "$1");
+        String id = token.substring("uplink_".length(), "uplink_".length() + 8);
+        assertEquals(200, withToken("/api/v1/server/tick", token).statusCode());
+
+        HttpResponse<String> list = send("GET", "/api/v1/tokens", admin);
+        assertEquals(200, list.statusCode());
+        ApiContract.assertMatches("GET", "/api/v1/tokens", list);
+        assertTrue(list.body().contains(id) && !list.body().contains(token), "the list never contains tokens");
+
+        assertEquals(
+                400,
+                json("POST", "/api/v1/tokens", admin, "{\"name\":\"x\",\"scopes\":[\"admin\"]}")
+                        .statusCode());
+        assertEquals(400, json("POST", "/api/v1/tokens", admin, "not json").statusCode());
+
+        HttpResponse<String> revoked = json("DELETE", "/api/v1/tokens/" + id, admin, "");
+        assertEquals(204, revoked.statusCode());
+        ApiContract.assertMatches("DELETE", "/api/v1/tokens/{id}", revoked);
+        assertEquals(401, withToken("/api/v1/server/tick", token).statusCode());
+        assertEquals(404, json("DELETE", "/api/v1/tokens/" + id, admin, "").statusCode());
+    }
+
+    @Test
+    void playersCannotManageTokens() throws Exception {
+        String player = sessions.issue(ALEX, false);
+
+        assertEquals(401, send("GET", "/api/v1/tokens", player).statusCode());
+        assertEquals(
+                401,
+                json("POST", "/api/v1/tokens", player, "{\"name\":\"x\",\"scopes\":[\"server:read\"]}")
+                        .statusCode());
     }
 }

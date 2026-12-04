@@ -1,5 +1,6 @@
 package io.github.jopojp.uplink.core.http;
 
+import io.github.jopojp.uplink.core.auth.ApiTokens;
 import io.github.jopojp.uplink.core.auth.LoginChallenges;
 import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.auth.Sessions;
@@ -15,6 +16,7 @@ import java.util.function.Predicate;
  *
  * @param sessions empty when logins are unavailable (no instance key)
  * @param login login codes; empty when logins are unavailable
+ * @param tokens API tokens; empty when logins are unavailable
  * @param isAdmin the current admin check (operator level 4 and grant)
  * @param events open event streams
  * @param facts versions, loader, start time and mods of the running server
@@ -26,6 +28,7 @@ public record ApiServices(
         WorldState world,
         Optional<Sessions> sessions,
         Optional<LoginChallenges> login,
+        Optional<ApiTokens> tokens,
         Predicate<Principal> isAdmin,
         EventHub events) {
     public ApiServices {
@@ -35,6 +38,7 @@ public record ApiServices(
         Objects.requireNonNull(events, "events");
         Objects.requireNonNull(sessions, "sessions");
         Objects.requireNonNull(login, "login");
+        Objects.requireNonNull(tokens, "tokens");
         Objects.requireNonNull(isAdmin, "isAdmin");
     }
 }

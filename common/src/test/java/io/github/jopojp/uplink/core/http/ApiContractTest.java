@@ -52,6 +52,7 @@ class ApiContractTest {
                 TestFacts.world(),
                 Optional.empty(),
                 Optional.empty(),
+                Optional.of(TestFacts.tokens()),
                 principal -> false,
                 events);
         router = ApiRoutes.create(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local(), services);
@@ -127,7 +128,8 @@ class ApiContractTest {
     void protectedRoutesRejectAnonymousRequests() throws Exception {
         for (Router.RouteInfo route : router.routes()) {
             if (route.access() != Access.PUBLIC) {
-                HttpResponse<String> response = send(anonymous, route.method(), route.path(), csrfHeaders(anonymous));
+                String path = route.path().replaceAll("\\{[^}]+}", "example");
+                HttpResponse<String> response = send(anonymous, route.method(), path, csrfHeaders(anonymous));
                 assertEquals(401, response.statusCode(), route.toString());
                 ApiContract.assertMatches(route.method(), route.path(), response);
             }
