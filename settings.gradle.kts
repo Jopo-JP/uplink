@@ -32,5 +32,6 @@ stonecutter {
 
 // Pure Java core without Minecraft classes (see docs/adr/0002).
 include("common")
+include("sqlite-library")
 
 rootProject.name = "uplink"
