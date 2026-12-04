@@ -23,6 +23,10 @@ import io.github.jopojp.uplink.core.http.LiveEvents;
 import io.github.jopojp.uplink.core.http.RequestGuard;
 import io.github.jopojp.uplink.core.http.WebServerConfig;
 import io.github.jopojp.uplink.core.http.WebServers;
+import io.github.jopojp.uplink.core.integration.IntegrationStatus;
+import io.github.jopojp.uplink.core.integration.flux.FluxNetwork;
+import io.github.jopojp.uplink.core.integration.flux.FluxSource;
+import io.github.jopojp.uplink.core.integration.flux.FluxState;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.security.InstanceKey;
 import io.github.jopojp.uplink.core.security.KeyPurpose;
@@ -107,6 +111,8 @@ public final class DevApiServer {
                 50,
                 TimeUnit.MILLISECONDS);
         simulation.scheduleAtFixedRate(() -> publishWorld(world), 1, 1, TimeUnit.SECONDS);
+        FluxState flux = new FluxState();
+        simulation.scheduleAtFixedRate(() -> flux.set(simulatedFlux()), 0, 1, TimeUnit.SECONDS);
 
         EventHub events = new EventHub();
         LiveEvents.start(events, ticks, world);
@@ -140,7 +146,10 @@ public final class DevApiServer {
                         authorizer::isAdmin,
                         events,
                         PlayerSettings.load(dir.resolve("settings.json"), Runnable::run),
-                        Optional.of(history)));
+                        Optional.of(history),
+                        () -> List.of(new IntegrationStatus(
+                                FluxSource.MOD_ID, "Flux Networks", "7.2.1.15", IntegrationStatus.State.ACTIVE, "")),
+                        flux));
         WebServers.start(WebServerConfig.defaults().withPort(port), router);
 
         HttpServer control = HttpServer.create(new InetSocketAddress("127.0.0.1", controlPort), 0);
@@ -197,6 +206,52 @@ public final class DevApiServer {
                             new WorldSnapshot.Dimension("minecraft:the_nether", 212, 164, 2.1, 4.8),
                             new WorldSnapshot.Dimension("minecraft:the_end", 0, 0, null, null))));
         }
+    }
+
+    /**
+     * Flux networks for UI work: one of the admin's own, one public, one private of another player
+     * (visible to the admin only), with energy that drifts over time.
+     */
+    private static List<FluxNetwork> simulatedFlux() {
+        double wave = Math.sin(System.currentTimeMillis() / 20_000.0);
+        UUID other = id("Steve");
+        return List.of(
+                new FluxNetwork(
+                        1,
+                        "Main base",
+                        0x3a7bd5,
+                        id(ADMIN),
+                        ADMIN,
+                        FluxNetwork.Security.PRIVATE,
+                        Map.of(other, FluxNetwork.Access.USER),
+                        new FluxNetwork.Statistics(
+                                120_000 + Math.round(30_000 * wave),
+                                98_000 + Math.round(40_000 * wave),
+                                4_000_000,
+                                250_000_000 + Math.round(50_000_000 * wave),
+                                4,
+                                11,
+                                1,
+                                2,
+                                35)),
+                new FluxNetwork(
+                        2,
+                        "Spawn grid",
+                        0x2ecc71,
+                        other,
+                        "Steve",
+                        FluxNetwork.Security.PUBLIC,
+                        Map.of(),
+                        new FluxNetwork.Statistics(8_000, 7_500, 200_000, 0, 1, 6, 1, 0, 12)),
+                new FluxNetwork(
+                        3,
+                        "Steve's vault",
+                        0xe74c3c,
+                        other,
+                        "Steve",
+                        FluxNetwork.Security.PRIVATE,
+                        Map.of(),
+                        new FluxNetwork.Statistics(0, 0, 0, 1_000_000_000, 0, 0, 1, 8, 4)));
     }
 
     private static UUID id(String name) {

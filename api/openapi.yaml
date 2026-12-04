@@ -351,6 +351,80 @@ paths:
                 $ref: "#/components/schemas/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/integrations:
+    get:
+      operationId: listIntegrations
+      summary: Integrations with other mods
+      description: |
+        The integrations of this server's Uplink build and whether they are active (the mod is
+        installed in a tested version and has not failed). Versions are not listed; admins see
+        them in `GET /api/v1/server/mods`.
+      tags: [integrations]
+      security:
+        - session: []
+        - apiToken: []
+      x-uplink-access: player
+      x-uplink-scopes: [server:read]
+      responses:
+        "200":
+          description: Integrations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationList"
+              example:
+                integrations:
+                  - { id: fluxnetworks, name: Flux Networks, active: true }
+        "401":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/v1/integrations/flux/networks:
+    get:
+      operationId: listFluxNetworks
+      summary: Flux networks visible to the caller
+      description: |
+        Flux Networks networks, updated once per second. A player sees the networks they own or
+        are a member of, and public networks; a player blocked in a network never sees it.
+        Uplink admins see every network. `yourAccess` tells why a network is visible.
+      tags: [integrations]
+      x-uplink-access: player
+      responses:
+        "200":
+          description: Visible networks, sorted by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FluxNetworkList"
+              example:
+                networks:
+                  - id: 3
+                    name: Main base
+                    color: "#3a7bd5"
+                    security: private
+                    yourAccess: owner
+                    owner: { id: 7f1e1f5c-2b3a-4c5d-9e8f-0a1b2c3d4e5f, name: Alex }
+                    memberCount: 2
+                    statistics:
+                      energyInputPerTick: 120000
+                      energyOutputPerTick: 98000
+                      bufferFe: 4000000
+                      storedFe: 250000000
+                      plugs: 4
+                      points: 11
+                      controllers: 1
+                      storages: 2
+                      averageTickMicros: 35
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          description: The Flux Networks integration is not active on this server.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/v1/login/challenges:
     post:
       operationId: createLoginChallenge
@@ -636,6 +710,8 @@ tags:
     description: Minecraft server performance.
   - name: history
     description: Long-term history on the active-runtime axis.
+  - name: integrations
+    description: Data from other mods, such as Flux Networks.
 components:
   securitySchemes:
     apiToken:
@@ -912,6 +988,89 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HistoryPoint"
+      additionalProperties: false
+    IntegrationList:
+      type: object
+      required: [integrations]
+      properties:
+        integrations:
+          type: array
+          items:
+            type: object
+            required: [id, name, active]
+            properties:
+              id:
+                type: string
+                description: The other mod's id.
+              name:
+                type: string
+              active:
+                type: boolean
+            additionalProperties: false
+      additionalProperties: false
+    FluxNetworkList:
+      type: object
+      required: [networks]
+      properties:
+        networks:
+          type: array
+          items:
+            $ref: "#/components/schemas/FluxNetwork"
+      additionalProperties: false
+    FluxNetwork:
+      type: object
+      required: [id, name, color, security, yourAccess, owner, memberCount, statistics]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        color:
+          type: string
+          pattern: "^#[0-9a-f]{6}$"
+        security:
+          type: string
+          enum: [public, encrypted, private]
+          description: |
+            Who may connect in game: everyone (`public`), members and players with the password
+            (`encrypted`), or members only (`private`).
+        yourAccess:
+          type: string
+          enum: [owner, admin, user, public, serverAdmin]
+          description: |
+            Why the caller sees the network: their Flux access level (`owner`, `admin`, `user`),
+            `public` (not a member, public network) or `serverAdmin` (not a member, Uplink admin).
+        owner:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: [string, "null"]
+              format: uuid
+            name:
+              type: [string, "null"]
+              description: Last known name; `null` if unknown.
+          additionalProperties: false
+        memberCount:
+          type: integer
+          minimum: 0
+          description: Members with an explicit access level, without the owner and blocked players.
+        statistics:
+          type: object
+          description: Updated by Flux once per second. Energy in FE.
+          required:
+            [energyInputPerTick, energyOutputPerTick, bufferFe, storedFe, plugs, points, controllers, storages, averageTickMicros]
+          properties:
+            energyInputPerTick: { type: integer, description: Average FE/t received from plugs. }
+            energyOutputPerTick: { type: integer, description: Average FE/t sent to points. }
+            bufferFe: { type: integer, description: Energy in the transfer buffers of plugs and points. }
+            storedFe: { type: integer, description: Energy in Flux storages. }
+            plugs: { type: integer, minimum: 0 }
+            points: { type: integer, minimum: 0 }
+            controllers: { type: integer, minimum: 0 }
+            storages: { type: integer, minimum: 0 }
+            averageTickMicros: { type: integer, minimum: 0, description: Average time Flux spends on the network per tick. }
+          additionalProperties: false
       additionalProperties: false
     TickStatus:
       type: object

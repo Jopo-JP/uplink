@@ -14,6 +14,7 @@ import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
 import io.github.jopojp.uplink.core.auth.Scopes;
 import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.auth.Sessions;
+import io.github.jopojp.uplink.core.integration.flux.FluxState;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.security.InstanceKey;
 import io.github.jopojp.uplink.core.security.KeyPurpose;
@@ -25,6 +26,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -76,7 +78,9 @@ class SessionFlowTest {
                         authorizer::isAdmin,
                         events,
                         TestFacts.settings(),
-                        Optional.empty()));
+                        Optional.empty(),
+                        List::of,
+                        new FluxState()));
         server = WebServers.start(WebServerConfig.defaults().withPort(0), router);
     }
 

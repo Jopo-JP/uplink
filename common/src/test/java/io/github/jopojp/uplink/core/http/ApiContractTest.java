@@ -13,6 +13,9 @@ import io.github.jopojp.uplink.core.history.HistoryQueries;
 import io.github.jopojp.uplink.core.history.HistoryRecorder;
 import io.github.jopojp.uplink.core.history.HistorySchema;
 import io.github.jopojp.uplink.core.history.Tier;
+import io.github.jopojp.uplink.core.integration.IntegrationStatus;
+import io.github.jopojp.uplink.core.integration.flux.FluxNetwork;
+import io.github.jopojp.uplink.core.integration.flux.FluxState;
 import io.github.jopojp.uplink.core.metrics.CounterAggregate;
 import io.github.jopojp.uplink.core.metrics.GaugeAggregate;
 import io.github.jopojp.uplink.core.metrics.HistogramAggregate;
@@ -45,6 +48,7 @@ class ApiContractTest {
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
     private static final Principal TEST_PLAYER =
             new Principal(UUID.fromString("00000000-0000-0000-0000-00000000a1e4"), "Alex");
+    private static final UUID STRANGER = UUID.fromString("00000000-0000-0000-0000-0000000000b0");
     private static Router router;
     private static WebServer anonymous;
     private static WebServer authorized;
@@ -82,6 +86,11 @@ class ApiContractTest {
         recorder.close(Instant.now());
         assertTrue(history.flush(java.time.Duration.ofSeconds(10)));
         HistoryQueries queries = new HistoryQueries(history, Tier.DEFAULTS, recorder::runtime);
+        FluxState flux = new FluxState();
+        flux.set(List.of(
+                fluxNetwork(1, "Own base", TEST_PLAYER.id(), FluxNetwork.Security.PRIVATE),
+                fluxNetwork(2, "Spawn grid", STRANGER, FluxNetwork.Security.PUBLIC),
+                fluxNetwork(3, "Secret vault", STRANGER, FluxNetwork.Security.PRIVATE)));
         ApiServices services = new ApiServices(
                 TestFacts.FACTS,
                 ticks,
@@ -92,7 +101,10 @@ class ApiContractTest {
                 principal -> false,
                 events,
                 TestFacts.settings(),
-                Optional.of(queries));
+                Optional.of(queries),
+                () -> List.of(new IntegrationStatus(
+                        "fluxnetworks", "Flux Networks", "7.2.1.15", IntegrationStatus.State.ACTIVE, "")),
+                flux);
         router = ApiRoutes.create(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local(), services);
         anonymous = WebServers.start(WebServerConfig.defaults().withPort(0), router);
         authorized = WebServers.start(
@@ -209,6 +221,30 @@ class ApiContractTest {
         }
     }
 
+    private static FluxNetwork fluxNetwork(int id, String name, UUID owner, FluxNetwork.Security security) {
+        return new FluxNetwork(
+                id,
+                name,
+                0x3a7bd5,
+                owner,
+                null,
+                security,
+                Map.of(),
+                new FluxNetwork.Statistics(1200, 900, 4000, 250_000, 2, 5, 1, 1, 35));
+    }
+
+    @Test
+    void playersSeeOnlyTheirOwnAndPublicFluxNetworks() throws Exception {
+        HttpResponse<String> response = send(authorized, "GET", "/api/v1/integrations/flux/networks");
+
+        assertEquals(200, response.statusCode(), response.body());
+        ApiContract.assertMatches("GET", "/api/v1/integrations/flux/networks", response);
+        assertTrue(response.body().contains("\"Own base\"") && response.body().contains("\"yourAccess\":\"owner\""));
+        assertTrue(response.body().contains("\"Spawn grid\"") && response.body().contains("\"yourAccess\":\"public\""));
+        assertFalse(response.body().contains("Secret vault"), "a foreign private network leaked: " + response.body());
+        assertFalse(response.body().contains("\"id\":3"), response.body());
+    }
+
     @Test
     void historyIsUnavailableWhenOff() throws Exception {
         ApiServices off = new ApiServices(
@@ -221,7 +257,9 @@ class ApiContractTest {
                 principal -> false,
                 events,
                 TestFacts.settings(),
-                Optional.empty());
+                Optional.empty(),
+                List::of,
+                new FluxState());
         WebServer server = WebServers.start(
                 WebServerConfig.defaults().withPort(0),
                 ApiRoutes.create(
@@ -235,6 +273,9 @@ class ApiContractTest {
                 assertEquals(503, response.statusCode(), path);
                 ApiContract.assertMatches("GET", path.split("\\?")[0], response);
             }
+            HttpResponse<String> flux = send(server, "GET", "/api/v1/integrations/flux/networks");
+            assertEquals(404, flux.statusCode(), "Flux is not active without the integration");
+            ApiContract.assertMatches("GET", "/api/v1/integrations/flux/networks", flux);
         } finally {
             server.stop();
         }

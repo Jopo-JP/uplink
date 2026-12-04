@@ -359,7 +359,9 @@ public final class UplinkMod {
                         worldAccess.settings(),
                         Optional.ofNullable(recording)
                                 .map(active -> new HistoryQueries(
-                                        active.database(), Tier.DEFAULTS, active.recorder()::runtime))),
+                                        active.database(), Tier.DEFAULTS, active.recorder()::runtime)),
+                        () -> integrations.statuses(),
+                        flux),
                 webUi);
         try {
             webServer = WebServers.start(config, router);
