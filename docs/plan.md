@@ -67,7 +67,7 @@ client-side routes, strict self-only CSP (#18).
   (see `web/.impeccable/surfaces/src-app-tsx.md`). Backlog: spark as a TPS source (#55); it
   measures with tick hooks as well and only ships a SNAPSHOT API.
 
-**M4 History is in progress.** Done: SQLite driver decision and packaging (ADR 0014; spike green
+**M4 History** (2026-12-04). Done: SQLite driver decision and packaging (ADR 0014; spike green
 on all four targets) and the history database (#26): `<world>/uplink/history.db` in WAL mode, one
 writer thread with a bounded, non-blocking queue, separate read connection, ordered migrations in
 transactions, newer schemas left untouched, failures (driver, broken file, 5 write errors in a
@@ -90,11 +90,17 @@ dev server records a real history from its simulated ticks. Storage budget (#29)
 warning at 80 %, over the budget the oldest buckets of the finest non-empty tier are deleted
 in quarter steps down to 90 % (at most 20 steps per check, the coarsest tier is never thinned),
 recorded in the `thinning` table (schema v3); automatic resolution falls back to coarser tiers
-where fine buckets are gone; size and thinned buckets in `/uplink status`.
+where fine buckets are gone; size and thinned buckets in `/uplink status`. Online backup (#30):
+`/uplink history backup` (admins) copies the database with SQLite's online backup on its own
+thread to `<world>/uplink/backups/` (temporary file, atomic rename, newest three kept); world +
+`config/uplink/instance.key` documented as one restore unit, with restore steps.
+
+**M4 History is complete.** Charts for the history follow with the chart library choice (#33,
+M5).
 
 Open next steps, in order:
 
-1. [ ] Online backup of the history database (#30), then close M4 with `Release-As: 0.4.0`.
+1. [ ] M5: Flux Networks integration and history charts.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
