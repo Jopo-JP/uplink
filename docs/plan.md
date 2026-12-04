@@ -65,8 +65,10 @@ Open next steps, in order:
    token management for admins in the API and web UI (#23). Router supports `{name}` path
    parameters. Personal settings (#22): theme and start page per player in
    `<world>/uplink/settings.json`, `GET`/`PUT /api/v1/me/settings`, settings page; language, time
-   axis and pinned charts join when i18n and history (M4) exist. Next: Playwright E2E (#25),
-   visual direction variants (#20, when the maintainer says go); spark source (#55).
+   axis and pinned charts join when i18n and history (M4) exist. Playwright E2E (#25): login by
+   code, live data, SSE update, players, logout on desktop and phone against `DevApiServer` (real
+   API, simulated data); `e2e` CI job. Next: visual direction variants (#20, when the maintainer
+   says go); spark source (#55).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
