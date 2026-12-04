@@ -46,6 +46,31 @@ public final class Metrics {
     public static final MetricDefinition JVM_CPU_PROCESS =
             gauge("jvm.cpu.process", "ratio", Source.JVM, "Share of all CPUs used by the server process");
 
+    public static final MetricDefinition FLUX_ENERGY_INPUT = new MetricDefinition(
+            "flux.energy.input",
+            MetricType.GAUGE,
+            "FE/t",
+            Source.INTEGRATION,
+            Set.of("network"),
+            null,
+            "Energy a Flux network receives from its plugs");
+    public static final MetricDefinition FLUX_ENERGY_OUTPUT = new MetricDefinition(
+            "flux.energy.output",
+            MetricType.GAUGE,
+            "FE/t",
+            Source.INTEGRATION,
+            Set.of("network"),
+            null,
+            "Energy a Flux network sends to its points");
+    public static final MetricDefinition FLUX_ENERGY_STORED = new MetricDefinition(
+            "flux.energy.stored",
+            MetricType.GAUGE,
+            "FE",
+            Source.INTEGRATION,
+            Set.of("network"),
+            null,
+            "Energy in a Flux network's storages");
+
     public static final List<MetricDefinition> ALL = List.of(
             TPS,
             MSPT,
@@ -55,7 +80,10 @@ public final class Metrics {
             DIMENSION_CHUNKS,
             DIMENSION_ENTITIES,
             JVM_MEMORY_USED,
-            JVM_CPU_PROCESS);
+            JVM_CPU_PROCESS,
+            FLUX_ENERGY_INPUT,
+            FLUX_ENERGY_OUTPUT,
+            FLUX_ENERGY_STORED);
 
     private Metrics() {}
 
