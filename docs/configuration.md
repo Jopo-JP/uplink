@@ -13,6 +13,9 @@ one with the defaults. The file holds settings only, never secrets.
     "port": 25580,
     "publicUrl": null,
     "trustedProxies": []
+  },
+  "history": {
+    "enabled": true
   }
 }
 ```
@@ -26,6 +29,8 @@ one with the defaults. The file holds settings only, never secrets.
 | `web.port` | `25580` | next start | TCP port of the web server (1-65535). Not the Minecraft port. |
 | `web.publicUrl` | `null` | next start | The URL users open when Uplink is behind a reverse proxy, e.g. `"https://mc.example.com"` (scheme, host and optional port; no path). Its host is accepted in the `Host` header, and it is the only `Origin` accepted for changes. |
 | `web.trustedProxies` | `[]` | next start | IP addresses or CIDR ranges of your reverse proxies, e.g. `["127.0.0.1"]` or `["172.18.0.0/16"]`. Only requests from these addresses may set `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`; Uplink ignores these headers from everyone else. |
+
+| `history.enabled` | `true` | next start | Record long-term history in `<world>/uplink/history.db` (SQLite). `false` leaves the file untouched. |
 
 "next start" means the next dedicated server start, or the next time a singleplayer world is
 opened. The settings catalog in the code (`Settings.ALL`) is the source for this table.
@@ -67,3 +72,20 @@ only by the server user (mode `600` where the file system supports it). Uplink n
   this step again.
 - If the file is damaged, Uplink renames it to `instance.key.corrupt-<time>` and creates a new
   key (with the same effect as deleting it).
+
+## History database
+
+The history lives in the world, in `<world>/uplink/history.db` (SQLite in WAL mode, with the
+`-wal` and `-shm` files next to it while the server runs), so it moves and is backed up with the
+world. `/uplink status` shows whether it is recording.
+
+- Uplink writes on its own thread and never slows down the server; if writes pile up, the oldest
+  pending ones are dropped and counted in `/uplink status`.
+- If the database cannot be opened or written (broken file, full disk, unsupported platform),
+  only the history is turned off; everything else keeps working. The reason is in the server log
+  and in `/uplink status`.
+- A database written by a newer Uplink is left untouched.
+- SQLite's native library is unpacked into the Java temp directory. If that directory is
+  read-only or mounted `noexec`, start the server with `-Dorg.sqlite.tmpdir=<writable dir>`.
+- Keep the world on a local disk: SQLite's WAL mode does not work on network file systems.
+
