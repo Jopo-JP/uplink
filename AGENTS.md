@@ -19,6 +19,7 @@ strings.
 ```
 docs/            plan, ADRs, checklists (later: Zudoku site)
 common/          pure Java (no Minecraft classes), compiled with --release 17
+sqlite-library/  repackaged sqlite-jdbc nested in every mod jar (ADR 0014)
 src/             Minecraft/loader glue, versioned via Stonecutter comments
 versions/        generated Stonecutter target projects (build output only)
 web/             React + Vite + TS dashboard, shadcn/ui, i18next (product context: web/PRODUCT.md)
