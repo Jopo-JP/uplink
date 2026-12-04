@@ -67,11 +67,15 @@ client-side routes, strict self-only CSP (#18).
   (see `web/.impeccable/surfaces/src-app-tsx.md`). Backlog: spark as a TPS source (#55); it
   measures with tick hooks as well and only ships a SNAPSHOT API.
 
+**M4 History is in progress.** Done: SQLite driver decision and packaging (part of #26, ADR 0014;
+spike green on all four targets).
+
 Open next steps, in order:
 
-1. [ ] Release 0.3.0 (release PR, after the maintainer agrees).
-2. [ ] Start **M4** (history): SQLite in the world, metric model, tiers, histograms, runtime axis,
-   storage budget, migrations, backup (see §6 and §16).
+1. [ ] History database (#26): writer thread with bounded queue, schema migrations, failures
+   disable history only.
+2. [ ] Metric model and histogram buckets (#27), tiered aggregation on the runtime axis (#28).
+3. [ ] Storage budget and thinning (#29), online backup (#30).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
@@ -210,8 +214,9 @@ Deferred to the milestone that introduces the code:
   no offline markers by default; both configurable); wall-clock axis available.
 - **SQLite lifecycle:** dedicated writer thread with bounded queue, no I/O on the tick thread;
   schema migrations from M4; backups via the SQLite Online Backup API; WAL not on network file
-  systems. DB broken / not writable / native driver fails → only history is disabled. Driver and
-  native-library packaging decided in M4 (xerial sqlite-jdbc is the default candidate).
+  systems. DB broken / not writable / native driver fails → only history is disabled. Driver:
+  xerial sqlite-jdbc, repackaged by the `sqlite-library` subproject and nested in every target
+  (ADR 0014).
 - **Prometheus** `/metrics` later (M6), bounded labels only (no player UUIDs, no unbounded item
   IDs).
 

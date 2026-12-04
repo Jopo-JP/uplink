@@ -18,3 +18,4 @@ Lightweight ADRs (context → decision → consequences). Status is one of `prop
 | [0011](0011-web-ui-stack.md) | Web UI stack | accepted |
 | [0012](0012-workflow-and-ci.md) | Workflow, CI and releases | accepted |
 | [0013](0013-testing-strategy.md) | Testing strategy | accepted |
+| [0014](0014-sqlite-driver-packaging.md) | SQLite driver and its packaging | accepted |
