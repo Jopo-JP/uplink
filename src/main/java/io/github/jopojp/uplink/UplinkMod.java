@@ -11,6 +11,9 @@ import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.history.HistoryBackups;
+import io.github.jopojp.uplink.core.integration.Integrations;
+import io.github.jopojp.uplink.core.integration.flux.FluxState;
+import io.github.jopojp.uplink.integration.UplinkIntegrations;
 import io.github.jopojp.uplink.core.history.HistoryDatabase;
 import io.github.jopojp.uplink.core.history.HistoryQueries;
 import io.github.jopojp.uplink.core.history.HistoryRecorder;
@@ -61,8 +64,9 @@ public final class UplinkMod {
         public void onStart(ServerKind kind) {
             LOGGER.info("{} starting on {} server", UplinkInfo.NAME, kind.name().toLowerCase(java.util.Locale.ROOT));
             tickStats = new TickStats();
-            worldSampler = new WorldSampler();
             facts = collectFacts(kind);
+            integrations = startIntegrations(facts);
+            worldSampler = new WorldSampler(integrations, flux);
             loadInstanceKey();
             worldAccess = WorldAccess.open(server, Optional.ofNullable(instanceKey));
             UplinkConfig config = loadConfig();
@@ -74,6 +78,9 @@ public final class UplinkMod {
         public void onStop() {
             stopWebServer();
             closeHistory();
+            integrations.stop();
+            integrations = Integrations.none();
+            flux.set(List.of());
             if (worldAccess != null) {
                 worldAccess.close();
                 worldAccess = null;
@@ -92,7 +99,9 @@ public final class UplinkMod {
     private static volatile InstanceKey instanceKey;
     /** Replaced on every server start, so a new singleplayer world starts with fresh numbers. */
     private static volatile TickStats tickStats = new TickStats();
-    private static volatile WorldSampler worldSampler = new WorldSampler();
+    private static volatile Integrations integrations = Integrations.none();
+    private static final FluxState flux = new FluxState();
+    private static volatile WorldSampler worldSampler = new WorldSampler(integrations, flux);
     private static volatile WebServer webServer;
     private static volatile HistoryDatabase history;
     private static volatile HistoryRecording recording;
@@ -153,6 +162,23 @@ public final class UplinkMod {
     /** Current tick statistics of the running (or last) server. */
     public static TickSnapshot tickSnapshot() {
         return tickStats.snapshot();
+    }
+
+    /** Detected integrations of the running server. */
+    public static Integrations integrations() {
+        return integrations;
+    }
+
+    /** Latest Flux networks (empty without the Flux integration), sampled once per second. */
+    public static FluxState flux() {
+        return flux;
+    }
+
+    private static Integrations startIntegrations(ServerFacts facts) {
+        return Integrations.start(UplinkIntegrations.specs(), modId -> facts.mods().stream()
+                .filter(mod -> mod.id().equals(modId))
+                .map(ServerFacts.Mod::version)
+                .findFirst());
     }
 
     /** Latest players and dimensions, sampled once per second. */
