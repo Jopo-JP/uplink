@@ -74,11 +74,15 @@ transactions, newer schemas left untouched, failures (driver, broken file, 5 wri
 row) disable the history only, `history.enabled` setting, status in `/uplink status`. Metric model
 (#27): series definitions with type, unit, source and bounded labels (`Metrics`), mergeable
 gauge/counter (with resets)/histogram aggregates, bucket schema `TICK_MS_V1`, percentiles
-interpolated in buckets, explicit conversion between bucket schemas.
+interpolated in buckets, explicit conversion between bucket schemas. Recording (part of #28):
+every active second (pauses skipped) the MVP series go into tier 0 together with the persisted
+runtime; a 1-minute in-memory bucket is merged into the 1 min/1 h/1 d tiers (partial buckets on
+stop, merged after the next start); retention prunes by runtime; schema v2 with `sessions`,
+`series`, `samples`; `/uplink status` shows the recorded runtime.
 
 Open next steps, in order:
 
-1. [ ] Tiered aggregation on the runtime axis (#28): record the metrics, 1 s/1 min/1 h/1 d tiers.
+1. [ ] History query API `GET /api/v1/history` (rest of #28).
 2. [ ] Storage budget and thinning (#29), online backup (#30).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
