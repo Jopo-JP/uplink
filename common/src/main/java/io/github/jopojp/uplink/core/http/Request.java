@@ -17,6 +17,7 @@ import java.util.function.BooleanSupplier;
  * @param client the client after applying trusted proxy headers (set by {@link RequestGuard})
  * @param principal the authenticated player (set by the {@link Authenticator}), empty if anonymous
  * @param token the API token the request was sent with, if any
+ * @param pathParams values of {@code {name}} segments in the matched route
  * @param stillAuthorized re-checks session and access without side effects; long-lived responses
  *     (event streams) call it before every send
  */
@@ -29,7 +30,8 @@ public record Request(
         ClientInfo client,
         Optional<Principal> principal,
         Optional<TokenGrant> token,
-        BooleanSupplier stillAuthorized) {
+        BooleanSupplier stillAuthorized,
+        Map<String, String> pathParams) {
     public Request {
         Objects.requireNonNull(method, "method");
         Objects.requireNonNull(path, "path");
@@ -38,6 +40,8 @@ public record Request(
         Objects.requireNonNull(client, "client");
         Objects.requireNonNull(principal, "principal");
         Objects.requireNonNull(token, "token");
+        Objects.requireNonNull(stillAuthorized, "stillAuthorized");
+        pathParams = Map.copyOf(pathParams);
         Objects.requireNonNull(stillAuthorized, "stillAuthorized");
     }
 
@@ -52,15 +56,18 @@ public record Request(
                 new ClientInfo(remoteAddress, false, headers.get("host")),
                 Optional.empty(),
                 Optional.empty(),
-                () -> true);
+                () -> true,
+                Map.of());
     }
 
     public Request withClient(ClientInfo client) {
-        return new Request(method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized);
+        return new Request(
+                method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized, pathParams);
     }
 
     public Request withPrincipal(Optional<Principal> principal) {
-        return new Request(method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized);
+        return new Request(
+                method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized, pathParams);
     }
 
     /** The authenticated player and/or API token. */
@@ -74,10 +81,17 @@ public record Request(
                 client,
                 authentication.principal(),
                 authentication.token(),
-                stillAuthorized);
+                stillAuthorized,
+                pathParams);
+    }
+
+    /** Values of the route's {@code {name}} segments. */
+    public Request withPathParams(Map<String, String> params) {
+        return new Request(
+                method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized, params);
     }
 
     public Request withAuthorizationCheck(BooleanSupplier check) {
-        return new Request(method, path, headers, body, remoteAddress, client, principal, token, check);
+        return new Request(method, path, headers, body, remoteAddress, client, principal, token, check, pathParams);
     }
 }

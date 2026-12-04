@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -102,12 +103,52 @@ public final class Router {
         return tokenAllowed || authorizer.permits(route.access(), request);
     }
 
+    /**
+     * Matches a route template such as {@code /api/v1/tokens/{id}}: each {@code {name}} segment
+     * takes one non-empty path segment.
+     */
+    static Optional<Map<String, String>> match(String template, String path) {
+        if (!template.contains("{")) {
+            return Optional.empty();
+        }
+        String[] expected = template.split("/", -1);
+        String[] actual = path.split("/", -1);
+        if (expected.length != actual.length) {
+            return Optional.empty();
+        }
+        Map<String, String> params = new LinkedHashMap<>();
+        for (int i = 0; i < expected.length; i++) {
+            String segment = expected[i];
+            if (segment.startsWith("{") && segment.endsWith("}")) {
+                if (actual[i].isEmpty()) {
+                    return Optional.empty();
+                }
+                params.put(segment.substring(1, segment.length() - 1), actual[i]);
+            } else if (!segment.equals(actual[i])) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(params);
+    }
+
     private Response route(Request routed, Request guarded) {
         Request request = routed;
-        Map<String, Route> byMethod;
+        Map<String, Route> byMethod = null;
         synchronized (this) {
-            byMethod = routes.get(request.path());
-            byMethod = byMethod == null ? null : Map.copyOf(byMethod);
+            Map<String, Route> exact = routes.get(request.path());
+            if (exact != null) {
+                byMethod = Map.copyOf(exact);
+            } else {
+                for (Map.Entry<String, Map<String, Route>> candidate : routes.entrySet()) {
+                    Optional<Map<String, String>> params = match(candidate.getKey(), request.path());
+                    if (params.isPresent()) {
+                        byMethod = Map.copyOf(candidate.getValue());
+                        request = request.withPathParams(params.get());
+                        guarded = guarded.withPathParams(params.get());
+                        break;
+                    }
+                }
+            }
         }
         if (byMethod == null) {
             // The web UI is public: the login page must load before anyone is authenticated.
@@ -121,8 +162,9 @@ public final class Router {
         if (!permits(route, request)) {
             return Response.problem(401, "Unauthorized");
         }
+        Request recheckable = guarded;
         request = request.withAuthorizationCheck(
-                () -> permits(route, guarded.withAuthentication(authenticator.recheck(guarded))));
+                () -> permits(route, recheckable.withAuthentication(authenticator.recheck(recheckable))));
         try {
             return route.handler().handle(request);
         } catch (Exception e) {
