@@ -12,6 +12,7 @@ import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.history.HistoryBackups;
 import io.github.jopojp.uplink.core.integration.Integrations;
+import io.github.jopojp.uplink.core.integration.flux.FluxSeries;
 import io.github.jopojp.uplink.core.integration.flux.FluxState;
 import io.github.jopojp.uplink.integration.UplinkIntegrations;
 import io.github.jopojp.uplink.core.history.HistoryDatabase;
@@ -289,6 +290,7 @@ public final class UplinkMod {
                     tickStats,
                     () -> sampler.levelTicks().all(),
                     () -> sampler.state().get(),
+                    () -> FluxSeries.gauges(flux.networks()),
                     Clock.systemUTC());
         }
         history = database;

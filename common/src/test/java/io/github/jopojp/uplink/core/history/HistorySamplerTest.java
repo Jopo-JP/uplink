@@ -21,6 +21,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
 class HistorySamplerTest {
+    private static final HistoryRecorder.SeriesKey FLUX_STORED =
+            new HistoryRecorder.SeriesKey(Metrics.FLUX_ENERGY_STORED, Map.of("network", "3"));
     private final AtomicLong nanos = new AtomicLong(1_000_000_000L);
     private final TickStats server = new TickStats(nanos::get);
     private final TickStats overworld = new TickStats(nanos::get);
@@ -34,6 +36,7 @@ class HistorySamplerTest {
             () -> Map.of("minecraft:overworld", overworld),
             () -> world,
             () -> new JvmStats.Snapshot("21", 4, 512, 1024, 2048, 0.25, 0.5),
+            () -> Map.of(FLUX_STORED, 5000.0),
             (time, samples) -> seconds.add(samples),
             nanos::get);
 
@@ -75,6 +78,7 @@ class HistorySamplerTest {
         assertEquals(1.0, ((GaugeAggregate) get(second, key(Metrics.PLAYERS_ONLINE))).max());
         assertEquals(512.0, ((GaugeAggregate) get(second, key(Metrics.JVM_MEMORY_USED))).max());
         assertEquals(0.25, ((GaugeAggregate) get(second, key(Metrics.JVM_CPU_PROCESS))).max());
+        assertEquals(5000.0, ((GaugeAggregate) second.get(FLUX_STORED)).max(), "integration gauges are recorded");
         Map<String, String> overworldLabel = Map.of("dimension", "minecraft:overworld");
         HistogramAggregate dimension = (HistogramAggregate)
                 second.get(new HistoryRecorder.SeriesKey(Metrics.DIMENSION_TICK_MS, overworldLabel));
