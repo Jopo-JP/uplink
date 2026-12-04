@@ -106,11 +106,15 @@ security and statistics copied on the server thread once per second; status in `
 status`; smoke test with the real Flux jar (pinned by hash). [docs/integrations.md](integrations.md)
 lists tested versions.
 
+Visibility (#32): owners and members see their networks, every player sees public networks
+(marked as public), blocked players never see a network, Uplink admins see all (maintainer's
+decision, 2026-12-04); `GET /api/v1/integrations` and `GET /api/v1/integrations/flux/networks`
+(players only; token access undecided); the dev server simulates three Flux networks.
+
 Open next steps, in order:
 
-1. [ ] Ownership-based visibility and the Flux API (#32).
-2. [ ] Flux series in the history, the Flux UI and the chart library decision (#33).
-3. [ ] Dashboard variants (#20) when the maintainer says go.
+1. [ ] Flux series in the history, the Flux UI and the chart library decision (#33).
+2. [ ] Dashboard variants (#20) when the maintainer says go.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 

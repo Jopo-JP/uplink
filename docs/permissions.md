@@ -94,3 +94,19 @@ For scripts and monitoring, admins create API tokens in game:
 - Only an HMAC of each token is stored in `<world>/uplink/credentials.json`, next to the sessions.
   A changed instance key deletes all tokens, like all sessions.
 
+## Flux networks
+
+With Flux Networks installed, players see in Uplink:
+
+| Network | Visible to |
+| --- | --- |
+| Own network (owner) | the owner |
+| Network with the player as member (admin or user) | the member, whatever the security level |
+| Public network | every player, marked as public |
+| Encrypted or private network of someone else | nobody but its owner and members |
+| Any network the player is **blocked** in | not the blocked player, even if public |
+
+Uplink admins see every network, marked as visible through the admin role. Each network shows
+its security level (public, encrypted, private) and why the viewer sees it. Member lists are not
+shown, only their number. API tokens cannot read Flux networks yet.
+

@@ -29,6 +29,13 @@ Flux Networks 7.3.0: off, version 7.3.0 is not supported; tested: 7.2.1.15
 - Integrations only read. Data is copied on the server thread once per second; requests from
   the web UI never call into the other mod.
 
+## Flux Networks
+
+Every second Uplink copies each network's name, color, owner, security level, members and
+statistics (energy input and output per tick, buffered and stored energy, number of plugs,
+points, controllers and storages, tick time). Who sees which network is described in
+[permissions.md](permissions.md#flux-networks). API: `GET /api/v1/integrations/flux/networks`.
+
 ## Adding a tested version
 
 1. Compile the target against the new version (`build.<loader>.gradle.kts`).
