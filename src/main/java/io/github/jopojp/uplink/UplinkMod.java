@@ -10,6 +10,8 @@ import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
 import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
+import io.github.jopojp.uplink.core.history.HistoryDatabase;
+import io.github.jopojp.uplink.core.history.HistorySchema;
 import io.github.jopojp.uplink.core.http.ApiRoutes;
 import io.github.jopojp.uplink.core.http.ApiServices;
 import io.github.jopojp.uplink.core.http.EventHub;
@@ -34,6 +36,7 @@ import java.util.function.Supplier;
 import io.github.jopojp.uplink.server.WorldSampler;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,12 +59,15 @@ public final class UplinkMod {
             facts = collectFacts(kind);
             loadInstanceKey();
             worldAccess = WorldAccess.open(server, Optional.ofNullable(instanceKey));
-            startWebServer();
+            UplinkConfig config = loadConfig();
+            openHistory(config.history());
+            startWebServer(config.web());
         }
 
         @Override
         public void onStop() {
             stopWebServer();
+            closeHistory();
             if (worldAccess != null) {
                 worldAccess.close();
                 worldAccess = null;
@@ -82,6 +88,7 @@ public final class UplinkMod {
     private static volatile TickStats tickStats = new TickStats();
     private static volatile WorldSampler worldSampler = new WorldSampler();
     private static volatile WebServer webServer;
+    private static volatile HistoryDatabase history;
     private static volatile EventHub events;
     private static volatile String webServerUrl;
 
@@ -215,8 +222,46 @@ public final class UplinkMod {
         }
     }
 
-    private static void startWebServer() {
-        UplinkConfig.Web web = loadConfig().web();
+    /** Opens {@code <world>/uplink/history.db} (fast: open and migrate) while the server starts. */
+    private static void openHistory(UplinkConfig.History settings) {
+        if (!settings.enabled()) {
+            LOGGER.info("History is off in the config");
+            return;
+        }
+        Path file = server.getWorldPath(LevelResource.ROOT)
+                .resolve("uplink")
+                .resolve("history.db")
+                .toAbsolutePath()
+                .normalize();
+        HistoryDatabase database = HistoryDatabase.open(file, HistorySchema.MIGRATIONS);
+        if (database.status().enabled()) {
+            String version = UplinkInfo.version();
+            database.submit(connection -> {
+                try (var insert = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO meta (key, value) VALUES ('created_with', ?)")) {
+                    insert.setString(1, version);
+                    insert.executeUpdate();
+                }
+            });
+            LOGGER.info("History: {} (schema {})", file, database.status().schemaVersion());
+        }
+        history = database;
+    }
+
+    private static void closeHistory() {
+        HistoryDatabase database = history;
+        history = null;
+        if (database != null) {
+            database.close();
+        }
+    }
+
+    /** The history database while a server runs; empty when off in the config. */
+    public static Optional<HistoryDatabase> history() {
+        return Optional.ofNullable(history);
+    }
+
+    private static void startWebServer(UplinkConfig.Web web) {
         WebServerConfig config = web.toServerConfig();
         if (!config.enabled()) {
             LOGGER.info("Web server disabled in the config");

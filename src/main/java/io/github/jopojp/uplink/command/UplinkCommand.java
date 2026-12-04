@@ -66,6 +66,16 @@ public final class UplinkCommand {
                                 context.getSource().sendSuccess(() -> Component.literal(server), false);
                             });
                             context.getSource().sendSuccess(() -> Component.literal("Web server: " + web), false);
+                            String historyLine = UplinkMod.history()
+                                    .map(database -> {
+                                        var history = database.status();
+                                        return history.enabled()
+                                                ? "History: recording (schema " + history.schemaVersion() + ", "
+                                                        + history.droppedWrites() + " writes dropped)"
+                                                : "History: disabled, " + history.reason();
+                                    })
+                                    .orElse("History: off in the config");
+                            context.getSource().sendSuccess(() -> Component.literal(historyLine), false);
                             context.getSource().sendSuccess(() -> Component.literal(tps), false);
                             JvmStats.Snapshot jvm = JvmStats.snapshot();
                             String memory = String.format(
