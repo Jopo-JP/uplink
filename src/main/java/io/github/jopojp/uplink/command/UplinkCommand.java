@@ -7,6 +7,7 @@ import io.github.jopojp.uplink.core.UplinkInfo;
 import io.github.jopojp.uplink.core.command.CommandAccess;
 import io.github.jopojp.uplink.core.command.CommandPermissions;
 import io.github.jopojp.uplink.core.command.CommandSender;
+import io.github.jopojp.uplink.core.history.HistoryRecorder;
 import io.github.jopojp.uplink.core.metrics.JvmStats;
 import io.github.jopojp.uplink.core.metrics.TickSnapshot;
 import io.github.jopojp.uplink.core.server.WorldSnapshot;
@@ -71,7 +72,9 @@ public final class UplinkCommand {
                                         var history = database.status();
                                         return history.enabled()
                                                 ? "History: recording (schema " + history.schemaVersion() + ", "
-                                                        + UplinkMod.historyRuntime() + " s recorded, "
+                                                        + UplinkMod.historyRecorder()
+                                                                .map(UplinkCommand::historyUsage)
+                                                                .orElse("")
                                                         + history.droppedWrites() + " writes dropped)"
                                                 : "History: disabled, " + history.reason();
                                     })
@@ -135,5 +138,16 @@ public final class UplinkCommand {
             }
         }
         return 0;
+    }
+
+    /** E.g. {@code "3600 s recorded, 12.4 of 1024 MiB, "}. */
+    private static String historyUsage(HistoryRecorder recorder) {
+        HistoryRecorder.Storage storage = recorder.storage();
+        double used = storage.usedBytes() / (1024.0 * 1024.0);
+        String budget = storage.budgetBytes() == 0
+                ? String.format(Locale.ROOT, "%.1f MiB", used)
+                : String.format(Locale.ROOT, "%.1f of %d MiB", used, storage.budgetBytes() / (1024 * 1024));
+        String thinned = storage.thinnedRows() == 0 ? "" : ", " + storage.thinnedRows() + " buckets thinned";
+        return recorder.runtime() + " s recorded, " + budget + thinned + ", ";
     }
 }

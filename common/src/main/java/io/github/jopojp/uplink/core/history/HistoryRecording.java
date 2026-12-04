@@ -39,11 +39,12 @@ public final class HistoryRecording implements AutoCloseable {
             HistoryDatabase database,
             List<Tier> tiers,
             String version,
+            long budgetBytes,
             TickStats ticks,
             Supplier<Map<String, TickStats>> dimensions,
             Supplier<WorldSnapshot> world,
             Clock clock) {
-        HistoryRecorder recorder = HistoryRecorder.start(database, tiers, clock.instant(), version);
+        HistoryRecorder recorder = HistoryRecorder.start(database, tiers, clock.instant(), version, budgetBytes);
         HistorySampler sampler = new HistorySampler(
                 ticks, dimensions, world, JvmStats::snapshot, recorder::recordSecond, System::nanoTime);
         return new HistoryRecording(database, recorder, sampler, clock);
