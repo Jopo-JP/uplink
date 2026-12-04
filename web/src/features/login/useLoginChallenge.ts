@@ -45,11 +45,13 @@ export function useLoginChallenge(): { state: LoginState; restart: () => void } 
     }
   }, []);
 
+  // Start exactly one challenge per page. React's StrictMode runs effects twice in development;
+  // two challenges would race for the login cookie and the page could show the other one's code.
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     void start();
-    return () => {
-      generation.current++;
-    };
   }, [start]);
 
   // Poll for the session while a code is shown; renew the code when it expires.
