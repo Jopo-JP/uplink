@@ -3,7 +3,7 @@
 mod.id = "uplink"
 mod.name = "Uplink"
 mod.group = "io.github.jopojp.uplink"
-mod.version = "0.2.0" # x-release-please-version
+mod.version = "0.3.0" # x-release-please-version
 mod.description = "Web dashboard and HTTP API for your Minecraft server."
 
 deps.fabric_loader = "0.20.1"
