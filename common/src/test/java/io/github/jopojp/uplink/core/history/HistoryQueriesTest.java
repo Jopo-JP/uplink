@@ -95,4 +95,34 @@ class HistoryQueriesTest {
                 HistoryQueries.InvalidQueryException.class, () -> HistoryQueries.key("dimension.tick_ms", Map.of()));
         assertEquals(OVERWORLD, HistoryQueries.key("dimension.tick_ms", Map.of("dimension", "minecraft:overworld")));
     }
+
+    @Test
+    void autoSkipsResolutionsThatWereThinnedOut() throws Exception {
+        // Simulate thinning: the first 120 s of tier 0 are gone, the minutes are complete.
+        assertTrue(database.submit(connection -> {
+            try (var delete = connection.prepareStatement("DELETE FROM samples WHERE tier = 0 AND runtime < 120")) {
+                delete.executeUpdate();
+            }
+        }));
+        assertTrue(database.flush(Duration.ofSeconds(10)));
+
+        assertEquals(60, queries.query(TPS, 0L, 300L, null).tier().seconds(), "seconds no longer reach back to 0");
+        assertEquals(1, queries.query(TPS, 120L, 300L, null).tier().seconds());
+    }
+
+    @Test
+    void aSeriesThatStartedLaterKeepsAFineResolution() throws Exception {
+        HistoryRecorder.SeriesKey nether =
+                new HistoryRecorder.SeriesKey(Metrics.DIMENSION_TICK_MS, Map.of("dimension", "minecraft:the_nether"));
+        for (int i = 0; i < 30; i++) {
+            recorder.recordSecond(
+                    Instant.parse("2026-12-04T11:00:00Z").plusSeconds(i),
+                    Map.of(nether, HistogramAggregate.empty(Metrics.TICK_MS_V1).add(2)));
+        }
+        assertTrue(database.flush(Duration.ofSeconds(10)));
+
+        HistoryQueries.Result result = queries.query(nether, 0L, 330L, null);
+        assertEquals(1, result.tier().seconds(), "no data before 300 is not missing data");
+        assertEquals(30, result.points().size());
+    }
 }
