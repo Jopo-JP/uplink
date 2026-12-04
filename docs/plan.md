@@ -114,10 +114,15 @@ decision, 2026-12-04); `GET /api/v1/integrations` and `GET /api/v1/integrations/
 Flux series (part of #33): energy input, output and stored per network in the history; the
 history API applies the network visibility to them (403, filtered series list, tokens none).
 
+Flux UI (#33): chart library **uPlot** (ADR 0015: 23 KB vs. 126 KB gzip for Recharts, canvas for
+thousands of points); `RuntimeChart` with crosshair tooltip, legend, table view and validated
+series colors on the runtime axis; Flux page (nav entry only while the integration is active)
+with visible networks, live energy and per-network history (energy flow, stored energy,
+1 h/24 h/7 d/30 d of runtime). **M5 is complete apart from the dashboard variants (#20).**
+
 Open next steps, in order:
 
-1. [ ] The Flux UI, history charts and the chart library decision (rest of #33).
-2. [ ] Dashboard variants (#20) when the maintainer says go.
+1. [ ] Dashboard variants (#20) when the maintainer says go.
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
