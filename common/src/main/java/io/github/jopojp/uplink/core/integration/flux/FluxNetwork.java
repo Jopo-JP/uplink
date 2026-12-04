@@ -9,6 +9,7 @@ import java.util.UUID;
  * from any thread. Independent of Flux classes.
  *
  * @param color RGB
+ * @param ownerName the owner's last known name, null if unknown
  * @param members players with an explicit access level; the owner is not among them
  */
 public record FluxNetwork(
@@ -16,6 +17,7 @@ public record FluxNetwork(
         String name,
         int color,
         UUID owner,
+        String ownerName,
         Security security,
         Map<UUID, Access> members,
         Statistics statistics) {
