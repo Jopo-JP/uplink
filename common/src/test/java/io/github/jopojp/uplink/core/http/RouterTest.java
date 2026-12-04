@@ -109,4 +109,20 @@ class RouterTest {
                         new Router.RouteInfo("POST", "/a", Access.ADMIN)),
                 router.routes());
     }
+
+    @Test
+    void matchesPathParameters() {
+        Router router = new Router(Authenticator.none(), Authorizer.publicOnly(), RequestGuard.local());
+        router.add(
+                "GET",
+                "/api/v1/tokens/{id}",
+                Access.PUBLIC,
+                request -> Response.json(200, Map.of("id", request.pathParams().get("id"))));
+        router.add("GET", "/api/v1/tokens/new", Access.PUBLIC, request -> Response.json(200, Map.of("exact", true)));
+
+        assertEquals("{\"id\":\"ab12cd34\"}", body(router.dispatch(get("/api/v1/tokens/ab12cd34"))));
+        assertEquals("{\"exact\":true}", body(router.dispatch(get("/api/v1/tokens/new"))), "exact paths win");
+        assertEquals(404, router.dispatch(get("/api/v1/tokens/ab12cd34/more")).status());
+        assertEquals(404, router.dispatch(get("/api/v1/tokens/")).status());
+    }
 }
