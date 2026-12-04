@@ -199,4 +199,14 @@ class ConfigLoaderTest {
                         .getAsJsonArray("trustedProxies")
                         .size());
     }
+
+    @Test
+    void readsTheHistorySwitch() throws IOException {
+        write("{\"schemaVersion\":1,\"history\":{\"enabled\":false}}");
+
+        ConfigLoader.Result result = ConfigLoader.standard().load(file());
+
+        assertFalse(result.config().history().enabled());
+        assertTrue(result.problems().isEmpty());
+    }
 }
