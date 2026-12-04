@@ -209,4 +209,17 @@ class ConfigLoaderTest {
         assertFalse(result.config().history().enabled());
         assertTrue(result.problems().isEmpty());
     }
+
+    @Test
+    void readsTheHistoryBudget() throws IOException {
+        write("{\"schemaVersion\":1,\"history\":{\"maxSizeMb\":0}}");
+        assertEquals(0, ConfigLoader.standard().load(file()).config().history().maxSizeMb());
+
+        write("{\"schemaVersion\":1,\"history\":{\"maxSizeMb\":-5}}");
+        ConfigLoader.Result invalid = ConfigLoader.standard().load(file());
+        assertEquals(
+                UplinkConfig.History.DEFAULT_MAX_SIZE_MB,
+                invalid.config().history().maxSizeMb());
+        assertEquals(1, invalid.problems().size());
+    }
 }
