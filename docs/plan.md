@@ -80,10 +80,16 @@ runtime; a 1-minute in-memory bucket is merged into the 1 min/1 h/1 d tiers (par
 stop, merged after the next start); retention prunes by runtime; schema v2 with `sessions`,
 `series`, `samples`; `/uplink status` shows the recorded runtime.
 
+History API (#28): `GET /api/v1/history/series` lists the recorded series, resolutions and
+runtime; `GET /api/v1/history?series=…` returns one series' buckets on the runtime axis (with
+UTC time), choosing the finest resolution that covers the range (at most 1500 points, 5000 when
+requested explicitly); gauges as count/mean/min/max, counters as delta/rate, histograms with
+p50/p95/p99. Player access and the `server:read` token scope; 503 when the history is off. The
+dev server records a real history from its simulated ticks.
+
 Open next steps, in order:
 
-1. [ ] History query API `GET /api/v1/history` (rest of #28).
-2. [ ] Storage budget and thinning (#29), online backup (#30).
+1. [ ] Storage budget and thinning (#29), online backup (#30).
 
 GitHub Pages (source: Actions) is enabled together with the docs deploy workflow in M6.
 
