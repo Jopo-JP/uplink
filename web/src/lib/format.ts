@@ -34,3 +34,20 @@ export function formatDuration(seconds: number): string {
 export function dimensionName(id: string): string {
   return id.startsWith("minecraft:") ? id.slice("minecraft:".length) : id;
 }
+
+const compact = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const SI = [
+  { factor: 1e12, suffix: "T" },
+  { factor: 1e9, suffix: "G" },
+  { factor: 1e6, suffix: "M" },
+  { factor: 1e3, suffix: "k" },
+] as const;
+
+/** Energy with an SI prefix and one decimal at most, e.g. "250 MFE", "1.2 kFE/t", "0 FE". */
+export function formatEnergy(value: number, unit: "FE" | "FE/t" = "FE"): string {
+  const magnitude = Math.abs(value);
+  const step = SI.find((candidate) => magnitude >= candidate.factor);
+  return step
+    ? `${compact.format(value / step.factor)} ${step.suffix}${unit}`
+    : `${compact.format(value)} ${unit}`;
+}
