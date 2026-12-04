@@ -56,6 +56,24 @@ esac
 
 command -v sqlite3 >/dev/null || { echo "sqlite3 is required" >&2; exit 2; }
 
+# Integrations under test on this target: the tested version, pinned by hash (ADR 0010).
+extra_mods=()
+flux_expected=""
+if [[ "$target" == "1.20.1-forge" ]]; then
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/uplink-smoke
+  flux="$cache/FluxNetworks-1.20.1-7.2.1.15.jar"
+  if [[ ! -f "$flux" ]]; then
+    mkdir -p "$cache"
+    curl -fsSL -o "$flux.part" \
+      https://cursemaven.com/curse/maven/flux-networks-248020/5234697/flux-networks-248020-5234697.jar
+    mv "$flux.part" "$flux"
+  fi
+  echo "8d24f39b6e1b2d83426a28a62ae0b65294b7e6e925e39a26b62f8ae077f54a89  $flux" | sha256sum -c --quiet ||
+    { echo "Flux Networks jar has an unexpected hash" >&2; rm -f "$flux"; exit 2; }
+  extra_mods+=(-v "$flux:/mods/$(basename "$flux"):ro")
+  flux_expected="Flux Networks 7.2.1.15: active, 0 networks"
+fi
+
 fail() {
   echo "::error::$target: $1"
   docker logs "$name" 2>&1 | tail -n 150 || true
@@ -65,7 +83,7 @@ fail() {
 
 docker rm -f "$name" >/dev/null 2>&1 || true
 echo "Starting $target in $image"
-docker run -d --name "$name" "${env[@]}" \
+docker run -d --name "$name" "${env[@]}" "${extra_mods[@]}" \
   -v "$(realpath "$jar"):/mods/$(basename "$jar"):ro" "$image" >/dev/null
 
 started=$(timeout 900 bash -c "docker logs -f '$name' 2>&1 | grep -m1 -E 'Done \\(|Exception in server tick loop|Crash report|Failed to start'" || true)
@@ -89,6 +107,10 @@ echo "/uplink status -> $status"
 [[ "$status" =~ Server:\ $loader\ [0-9][^,]*,\ [0-9]+\ mods ]] || fail "/uplink status shows no loader version: $status"
 [[ "$status" =~ History:\ recording\ \(schema\ 3,\ [0-9]+\ s\ recorded,\ [0-9.]+\ of\ 1024\ MiB,\ 0\ writes\ dropped\) ]] ||
   fail "/uplink status shows no history: $status"
+if [[ -n "$flux_expected" ]]; then
+  [[ "$status" == *"$flux_expected"* ]] || fail "/uplink status shows no active Flux integration: $status"
+  echo "integrations -> $flux_expected"
+fi
 [[ "$status" =~ JVM:\ [0-9]+\.[0-9]\ /\ [0-9]+\.[0-9]\ GiB ]] || fail "/uplink status shows no JVM memory: $status"
 [[ "$status" =~ Players:\ 0/20 ]] || fail "/uplink status shows no player count: $status"
 [[ "$status" =~ minecraft:overworld:\ [1-9][0-9]*\ chunks,\ [0-9]+\ entities,\ tick\ [0-9]+\.[0-9]\ ms ]] ||
