@@ -25,6 +25,7 @@ import io.github.jopojp.uplink.core.http.WebServerConfig;
 import io.github.jopojp.uplink.core.http.WebServers;
 import io.github.jopojp.uplink.core.integration.IntegrationStatus;
 import io.github.jopojp.uplink.core.integration.flux.FluxNetwork;
+import io.github.jopojp.uplink.core.integration.flux.FluxSeries;
 import io.github.jopojp.uplink.core.integration.flux.FluxSource;
 import io.github.jopojp.uplink.core.integration.flux.FluxState;
 import io.github.jopojp.uplink.core.metrics.TickStats;
@@ -111,15 +112,23 @@ public final class DevApiServer {
                 50,
                 TimeUnit.MILLISECONDS);
         simulation.scheduleAtFixedRate(() -> publishWorld(world), 1, 1, TimeUnit.SECONDS);
-        FluxState flux = new FluxState();
-        simulation.scheduleAtFixedRate(() -> flux.set(simulatedFlux()), 0, 1, TimeUnit.SECONDS);
 
         EventHub events = new EventHub();
         LiveEvents.start(events, ticks, world);
-        // A real history, recorded live from the simulated ticks and world.
+        FluxState flux = new FluxState();
+        simulation.scheduleAtFixedRate(() -> flux.set(simulatedFlux()), 0, 1, TimeUnit.SECONDS);
+        // A real history, recorded live from the simulated ticks, world and Flux networks.
         HistoryDatabase historyDatabase = HistoryDatabase.open(dir.resolve("history.db"), HistorySchema.MIGRATIONS);
         HistoryRecording recording = HistoryRecording.start(
-                historyDatabase, Tier.DEFAULTS, "dev", 0, ticks, Map::of, world::get, Clock.systemUTC());
+                historyDatabase,
+                Tier.DEFAULTS,
+                "dev",
+                0,
+                ticks,
+                Map::of,
+                world::get,
+                () -> FluxSeries.gauges(flux.networks()),
+                Clock.systemUTC());
         HistoryQueries history = new HistoryQueries(historyDatabase, Tier.DEFAULTS, recording.recorder()::runtime);
         ServerFacts facts = new ServerFacts(
                 "1.20.1",

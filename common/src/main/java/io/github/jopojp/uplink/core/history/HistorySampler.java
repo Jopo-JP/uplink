@@ -16,7 +16,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * Turns the live measurements into one set of history samples per active second (plan §6 MVP
+ * Turns the live measurements (and the gauges of active integrations, such as Flux networks) into one set of history samples per active second (plan §6 MVP
  * series). Seconds without a finished tick (paused, not started yet) are skipped, so they do not
  * advance the runtime axis. Reads only in-memory state; call {@link #sample} from one thread.
  */
@@ -33,6 +33,7 @@ public final class HistorySampler {
     private final Supplier<Map<String, TickStats>> dimensions;
     private final Supplier<WorldSnapshot> world;
     private final Supplier<JvmStats.Snapshot> jvm;
+    private final Supplier<Map<HistoryRecorder.SeriesKey, Double>> integrationGauges;
     private final Sink sink;
     private final LongSupplier nanoClock;
     private final Map<String, Long> seenByDimension = new HashMap<>();
@@ -44,12 +45,14 @@ public final class HistorySampler {
             Supplier<Map<String, TickStats>> dimensions,
             Supplier<WorldSnapshot> world,
             Supplier<JvmStats.Snapshot> jvm,
+            Supplier<Map<HistoryRecorder.SeriesKey, Double>> integrationGauges,
             Sink sink,
             LongSupplier nanoClock) {
         this.server = server;
         this.dimensions = dimensions;
         this.world = world;
         this.jvm = jvm;
+        this.integrationGauges = integrationGauges;
         this.sink = sink;
         this.nanoClock = nanoClock;
     }
@@ -105,6 +108,7 @@ public final class HistorySampler {
         if (memory.processCpuLoad() != null) {
             samples.put(key(Metrics.JVM_CPU_PROCESS), GaugeAggregate.EMPTY.add(memory.processCpuLoad()));
         }
+        integrationGauges.get().forEach((key, value) -> samples.put(key, GaugeAggregate.EMPTY.add(value)));
         sink.recordSecond(time, samples);
     }
 
