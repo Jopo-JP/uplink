@@ -11,6 +11,11 @@ import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.auth.RoleAuthorizer;
 import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.auth.Sessions;
+import io.github.jopojp.uplink.core.history.HistoryDatabase;
+import io.github.jopojp.uplink.core.history.HistoryQueries;
+import io.github.jopojp.uplink.core.history.HistoryRecording;
+import io.github.jopojp.uplink.core.history.HistorySchema;
+import io.github.jopojp.uplink.core.history.Tier;
 import io.github.jopojp.uplink.core.http.ApiRoutes;
 import io.github.jopojp.uplink.core.http.ApiServices;
 import io.github.jopojp.uplink.core.http.EventHub;
@@ -105,6 +110,11 @@ public final class DevApiServer {
 
         EventHub events = new EventHub();
         LiveEvents.start(events, ticks, world);
+        // A real history, recorded live from the simulated ticks and world.
+        HistoryDatabase historyDatabase = HistoryDatabase.open(dir.resolve("history.db"), HistorySchema.MIGRATIONS);
+        HistoryRecording recording = HistoryRecording.start(
+                historyDatabase, Tier.DEFAULTS, "dev", ticks, Map::of, world::get, Clock.systemUTC());
+        HistoryQueries history = new HistoryQueries(historyDatabase, Tier.DEFAULTS, recording.recorder()::runtime);
         ServerFacts facts = new ServerFacts(
                 "1.20.1",
                 "forge",
@@ -129,7 +139,8 @@ public final class DevApiServer {
                         Optional.of(tokens),
                         authorizer::isAdmin,
                         events,
-                        PlayerSettings.load(dir.resolve("settings.json"), Runnable::run)));
+                        PlayerSettings.load(dir.resolve("settings.json"), Runnable::run),
+                        Optional.of(history)));
         WebServers.start(WebServerConfig.defaults().withPort(port), router);
 
         HttpServer control = HttpServer.create(new InetSocketAddress("127.0.0.1", controlPort), 0);

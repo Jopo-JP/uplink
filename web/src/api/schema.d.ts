@@ -149,6 +149,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/history/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded history series
+         * @description The series in the history database and how much active runtime it covers. The history's
+         *     time axis is active runtime: seconds in which the server ticked. Pauses and downtime do
+         *     not count.
+         */
+        get: operations["listHistorySeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History of one series
+         * @description Buckets of one series between two points of active runtime, oldest first. Without
+         *     `resolution` the finest resolution that still covers `from` and returns at most 1500
+         *     points is chosen. At most 5000 points per request.
+         */
+        get: operations["getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/login/challenges": {
         parameters: {
             query?: never;
@@ -389,6 +433,62 @@ export interface components {
             id: string;
             name: string;
             version: string;
+        };
+        HistorySeries: {
+            name: string;
+            /** @enum {string} */
+            type: "gauge" | "counter" | "histogram";
+            unit: string;
+            description: string;
+            labels: {
+                [key: string]: string;
+            };
+        };
+        HistoryResolution: {
+            /** @enum {string} */
+            name: "1s" | "1m" | "1h" | "1d";
+            seconds: number;
+            /** @description Active runtime the buckets are kept for; `null` keeps them forever. */
+            retentionSeconds: number | null;
+        };
+        HistorySeriesList: {
+            /** @description Active runtime recorded so far, across all server starts. */
+            runtimeSeconds: number;
+            resolutions: components["schemas"]["HistoryResolution"][];
+            series: components["schemas"]["HistorySeries"][];
+        };
+        /**
+         * @description One bucket. Which statistics are present depends on the series type: gauges have
+         *     `count`, `mean`, `min`, `max`; counters `delta` and `rate` (per second); histograms
+         *     `count`, `mean`, `max`, `p50`, `p95`, `p99` (interpolated within buckets).
+         */
+        HistoryPoint: {
+            /** @description Bucket start in seconds of active runtime. */
+            runtime: number;
+            /**
+             * Format: date-time
+             * @description UTC time of the bucket's first sample.
+             */
+            time: string;
+            count?: number;
+            mean?: number;
+            min?: number;
+            max?: number;
+            delta?: number;
+            rate?: number;
+            p50?: number;
+            p95?: number;
+            p99?: number;
+        };
+        HistoryResponse: {
+            series: components["schemas"]["HistorySeries"];
+            /** @enum {string} */
+            resolution: "1s" | "1m" | "1h" | "1d";
+            resolutionSeconds: number;
+            from: number;
+            to: number;
+            runtimeSeconds: number;
+            points: components["schemas"]["HistoryPoint"][];
         };
         /**
          * @description Windows count active time only: while the server is paused (singleplayer pause menu or
@@ -743,6 +843,159 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listHistorySeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "runtimeSeconds": 86400,
+                     *       "resolutions": [
+                     *         {
+                     *           "name": "1s",
+                     *           "seconds": 1,
+                     *           "retentionSeconds": 3600
+                     *         },
+                     *         {
+                     *           "name": "1m",
+                     *           "seconds": 60,
+                     *           "retentionSeconds": 604800
+                     *         },
+                     *         {
+                     *           "name": "1h",
+                     *           "seconds": 3600,
+                     *           "retentionSeconds": 31536000
+                     *         },
+                     *         {
+                     *           "name": "1d",
+                     *           "seconds": 86400,
+                     *           "retentionSeconds": null
+                     *         }
+                     *       ],
+                     *       "series": [
+                     *         {
+                     *           "name": "tps",
+                     *           "type": "gauge",
+                     *           "unit": "1/s",
+                     *           "description": "Ticks per second",
+                     *           "labels": {}
+                     *         },
+                     *         {
+                     *           "name": "dimension.tick_ms",
+                     *           "type": "histogram",
+                     *           "unit": "ms",
+                     *           "description": "Duration of each dimension's own tick",
+                     *           "labels": {
+                     *             "dimension": "minecraft:overworld"
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["HistorySeriesList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description The history is off in the config or disabled after an error. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getHistory: {
+        parameters: {
+            query: {
+                /** @description Series name, e.g. `tps` or `dimension.tick_ms`. */
+                series: string;
+                /** @description Dimension id, required for `dimension.*` series. */
+                dimension?: string;
+                /** @description Start in seconds of active runtime (inclusive). Default `to - 3600`. */
+                from?: number;
+                /** @description End in seconds of active runtime (exclusive). Default the current runtime. */
+                to?: number;
+                /** @description Bucket size; chosen automatically when missing. */
+                resolution?: "1s" | "1m" | "1h" | "1d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Buckets of the series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "series": {
+                     *         "name": "tps",
+                     *         "type": "gauge",
+                     *         "unit": "1/s",
+                     *         "description": "Ticks per second",
+                     *         "labels": {}
+                     *       },
+                     *       "resolution": "1m",
+                     *       "resolutionSeconds": 60,
+                     *       "from": 82800,
+                     *       "to": 86400,
+                     *       "runtimeSeconds": 86400,
+                     *       "points": [
+                     *         {
+                     *           "runtime": 82800,
+                     *           "time": "2026-12-04T10:00:00Z",
+                     *           "count": 60,
+                     *           "mean": 19.97,
+                     *           "min": 19.5,
+                     *           "max": 20
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["HistoryResponse"];
+                };
+            };
+            /** @description Unknown series, missing or unknown labels, or an invalid range. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description The history is off in the config or disabled after an error. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             default: components["responses"]["Problem"];
         };
     };

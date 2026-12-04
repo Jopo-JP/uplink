@@ -20,6 +20,7 @@ public final class ApiRoutes {
         Router router = new Router(authenticator, authorizer, guard, webUi);
         SystemRoutes.register(router);
         ServerRoutes.register(router, services);
+        HistoryRoutes.register(router, services);
         SessionRoutes.register(router, services);
         LoginRoutes.register(router, services);
         EventRoutes.register(router, services);

@@ -226,6 +226,131 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /api/v1/history/series:
+    get:
+      operationId: listHistorySeries
+      summary: Recorded history series
+      description: |
+        The series in the history database and how much active runtime it covers. The history's
+        time axis is active runtime: seconds in which the server ticked. Pauses and downtime do
+        not count.
+      tags: [history]
+      security:
+        - session: []
+        - apiToken: []
+      x-uplink-access: player
+      x-uplink-scopes: [server:read]
+      responses:
+        "200":
+          description: Recorded series.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistorySeriesList"
+              example:
+                runtimeSeconds: 86400
+                resolutions:
+                  - { name: 1s, seconds: 1, retentionSeconds: 3600 }
+                  - { name: 1m, seconds: 60, retentionSeconds: 604800 }
+                  - { name: 1h, seconds: 3600, retentionSeconds: 31536000 }
+                  - { name: 1d, seconds: 86400, retentionSeconds: null }
+                series:
+                  - { name: tps, type: gauge, unit: 1/s, description: Ticks per second, labels: {} }
+                  - name: dimension.tick_ms
+                    type: histogram
+                    unit: ms
+                    description: Duration of each dimension's own tick
+                    labels: { dimension: "minecraft:overworld" }
+        "401":
+          $ref: "#/components/responses/Problem"
+        "503":
+          description: The history is off in the config or disabled after an error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/v1/history:
+    get:
+      operationId: getHistory
+      summary: History of one series
+      description: |
+        Buckets of one series between two points of active runtime, oldest first. Without
+        `resolution` the finest resolution that still covers `from` and returns at most 1500
+        points is chosen. At most 5000 points per request.
+      tags: [history]
+      security:
+        - session: []
+        - apiToken: []
+      x-uplink-access: player
+      x-uplink-scopes: [server:read]
+      parameters:
+        - name: series
+          in: query
+          required: true
+          description: Series name, e.g. `tps` or `dimension.tick_ms`.
+          schema:
+            type: string
+        - name: dimension
+          in: query
+          required: false
+          description: Dimension id, required for `dimension.*` series.
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          description: Start in seconds of active runtime (inclusive). Default `to - 3600`.
+          schema:
+            type: integer
+            minimum: 0
+        - name: to
+          in: query
+          required: false
+          description: End in seconds of active runtime (exclusive). Default the current runtime.
+          schema:
+            type: integer
+            minimum: 0
+        - name: resolution
+          in: query
+          required: false
+          description: Bucket size; chosen automatically when missing.
+          schema:
+            type: string
+            enum: [1s, 1m, 1h, 1d]
+      responses:
+        "200":
+          description: Buckets of the series.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryResponse"
+              example:
+                series: { name: tps, type: gauge, unit: 1/s, description: Ticks per second, labels: {} }
+                resolution: 1m
+                resolutionSeconds: 60
+                from: 82800
+                to: 86400
+                runtimeSeconds: 86400
+                points:
+                  - { runtime: 82800, time: "2026-12-04T10:00:00Z", count: 60, mean: 19.97, min: 19.5, max: 20.0 }
+        "400":
+          description: Unknown series, missing or unknown labels, or an invalid range.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "503":
+          description: The history is off in the config or disabled after an error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/v1/login/challenges:
     post:
       operationId: createLoginChallenge
@@ -509,6 +634,8 @@ tags:
     description: Server and API status.
   - name: server
     description: Minecraft server performance.
+  - name: history
+    description: Long-term history on the active-runtime axis.
 components:
   securitySchemes:
     apiToken:
@@ -683,6 +810,108 @@ components:
           type: string
         version:
           type: string
+      additionalProperties: false
+    HistorySeries:
+      type: object
+      required: [name, type, unit, description, labels]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [gauge, counter, histogram]
+        unit:
+          type: string
+        description:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+      additionalProperties: false
+    HistoryResolution:
+      type: object
+      required: [name, seconds, retentionSeconds]
+      properties:
+        name:
+          type: string
+          enum: [1s, 1m, 1h, 1d]
+        seconds:
+          type: integer
+          minimum: 1
+        retentionSeconds:
+          type: [integer, "null"]
+          minimum: 1
+          description: Active runtime the buckets are kept for; `null` keeps them forever.
+      additionalProperties: false
+    HistorySeriesList:
+      type: object
+      required: [runtimeSeconds, resolutions, series]
+      properties:
+        runtimeSeconds:
+          type: integer
+          minimum: 0
+          description: Active runtime recorded so far, across all server starts.
+        resolutions:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryResolution"
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistorySeries"
+      additionalProperties: false
+    HistoryPoint:
+      type: object
+      description: |
+        One bucket. Which statistics are present depends on the series type: gauges have
+        `count`, `mean`, `min`, `max`; counters `delta` and `rate` (per second); histograms
+        `count`, `mean`, `max`, `p50`, `p95`, `p99` (interpolated within buckets).
+      required: [runtime, time]
+      properties:
+        runtime:
+          type: integer
+          minimum: 0
+          description: Bucket start in seconds of active runtime.
+        time:
+          type: string
+          format: date-time
+          description: UTC time of the bucket's first sample.
+        count: { type: integer, minimum: 0 }
+        mean: { type: number }
+        min: { type: number }
+        max: { type: number }
+        delta: { type: integer, minimum: 0 }
+        rate: { type: number, minimum: 0 }
+        p50: { type: number }
+        p95: { type: number }
+        p99: { type: number }
+      additionalProperties: false
+    HistoryResponse:
+      type: object
+      required: [series, resolution, resolutionSeconds, from, to, runtimeSeconds, points]
+      properties:
+        series:
+          $ref: "#/components/schemas/HistorySeries"
+        resolution:
+          type: string
+          enum: [1s, 1m, 1h, 1d]
+        resolutionSeconds:
+          type: integer
+          minimum: 1
+        from:
+          type: integer
+          minimum: 0
+        to:
+          type: integer
+          minimum: 0
+        runtimeSeconds:
+          type: integer
+          minimum: 0
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryPoint"
       additionalProperties: false
     TickStatus:
       type: object

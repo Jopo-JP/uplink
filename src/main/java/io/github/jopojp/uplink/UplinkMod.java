@@ -11,6 +11,7 @@ import io.github.jopojp.uplink.core.auth.SessionAuthenticator;
 import io.github.jopojp.uplink.core.config.ConfigLoader;
 import io.github.jopojp.uplink.core.config.UplinkConfig;
 import io.github.jopojp.uplink.core.history.HistoryDatabase;
+import io.github.jopojp.uplink.core.history.HistoryQueries;
 import io.github.jopojp.uplink.core.history.HistoryRecording;
 import io.github.jopojp.uplink.core.history.HistorySchema;
 import io.github.jopojp.uplink.core.history.Tier;
@@ -318,7 +319,10 @@ public final class UplinkMod {
                         worldAccess.tokens(),
                         authorizer::isAdmin,
                         hub,
-                        worldAccess.settings()),
+                        worldAccess.settings(),
+                        Optional.ofNullable(recording)
+                                .map(active -> new HistoryQueries(
+                                        active.database(), Tier.DEFAULTS, active.recorder()::runtime))),
                 webUi);
         try {
             webServer = WebServers.start(config, router);

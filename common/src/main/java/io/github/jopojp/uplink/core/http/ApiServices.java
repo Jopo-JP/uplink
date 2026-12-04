@@ -4,6 +4,7 @@ import io.github.jopojp.uplink.core.auth.ApiTokens;
 import io.github.jopojp.uplink.core.auth.LoginChallenges;
 import io.github.jopojp.uplink.core.auth.Principal;
 import io.github.jopojp.uplink.core.auth.Sessions;
+import io.github.jopojp.uplink.core.history.HistoryQueries;
 import io.github.jopojp.uplink.core.metrics.TickStats;
 import io.github.jopojp.uplink.core.server.ServerFacts;
 import io.github.jopojp.uplink.core.server.WorldState;
@@ -23,6 +24,7 @@ import java.util.function.Predicate;
  * @param settings personal settings per player
  * @param facts versions, loader, start time and mods of the running server
  * @param world players and dimensions, sampled on the server thread
+ * @param history history reads; empty when the history is off in the config
  */
 public record ApiServices(
         ServerFacts facts,
@@ -33,7 +35,8 @@ public record ApiServices(
         Optional<ApiTokens> tokens,
         Predicate<Principal> isAdmin,
         EventHub events,
-        PlayerSettings settings) {
+        PlayerSettings settings,
+        Optional<HistoryQueries> history) {
     public ApiServices {
         Objects.requireNonNull(facts, "facts");
         Objects.requireNonNull(tickStats, "tickStats");
@@ -44,5 +47,6 @@ public record ApiServices(
         Objects.requireNonNull(login, "login");
         Objects.requireNonNull(tokens, "tokens");
         Objects.requireNonNull(isAdmin, "isAdmin");
+        Objects.requireNonNull(history, "history");
     }
 }
