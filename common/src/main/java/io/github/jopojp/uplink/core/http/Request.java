@@ -18,6 +18,7 @@ import java.util.function.BooleanSupplier;
  * @param principal the authenticated player (set by the {@link Authenticator}), empty if anonymous
  * @param token the API token the request was sent with, if any
  * @param pathParams values of {@code {name}} segments in the matched route
+ * @param query decoded query parameters; the first value wins when a name repeats
  * @param stillAuthorized re-checks session and access without side effects; long-lived responses
  *     (event streams) call it before every send
  */
@@ -31,7 +32,8 @@ public record Request(
         Optional<Principal> principal,
         Optional<TokenGrant> token,
         BooleanSupplier stillAuthorized,
-        Map<String, String> pathParams) {
+        Map<String, String> pathParams,
+        Map<String, String> query) {
     public Request {
         Objects.requireNonNull(method, "method");
         Objects.requireNonNull(path, "path");
@@ -42,7 +44,7 @@ public record Request(
         Objects.requireNonNull(token, "token");
         Objects.requireNonNull(stillAuthorized, "stillAuthorized");
         pathParams = Map.copyOf(pathParams);
-        Objects.requireNonNull(stillAuthorized, "stillAuthorized");
+        query = Map.copyOf(query);
     }
 
     /** A request whose client is the TCP peer, before the guard and authentication have run. */
@@ -57,17 +59,38 @@ public record Request(
                 Optional.empty(),
                 Optional.empty(),
                 () -> true,
+                Map.of(),
                 Map.of());
     }
 
     public Request withClient(ClientInfo client) {
         return new Request(
-                method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized, pathParams);
+                method,
+                path,
+                headers,
+                body,
+                remoteAddress,
+                client,
+                principal,
+                token,
+                stillAuthorized,
+                pathParams,
+                query);
     }
 
     public Request withPrincipal(Optional<Principal> principal) {
         return new Request(
-                method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized, pathParams);
+                method,
+                path,
+                headers,
+                body,
+                remoteAddress,
+                client,
+                principal,
+                token,
+                stillAuthorized,
+                pathParams,
+                query);
     }
 
     /** The authenticated player and/or API token. */
@@ -82,16 +105,57 @@ public record Request(
                 authentication.principal(),
                 authentication.token(),
                 stillAuthorized,
-                pathParams);
+                pathParams,
+                query);
     }
 
     /** Values of the route's {@code {name}} segments. */
     public Request withPathParams(Map<String, String> params) {
         return new Request(
-                method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized, params);
+                method, path, headers, body, remoteAddress, client, principal, token, stillAuthorized, params, query);
     }
 
     public Request withAuthorizationCheck(BooleanSupplier check) {
-        return new Request(method, path, headers, body, remoteAddress, client, principal, token, check, pathParams);
+        return new Request(
+                method, path, headers, body, remoteAddress, client, principal, token, check, pathParams, query);
+    }
+
+    /** Decoded query parameters from a raw query string (may be null). */
+    public Request withRawQuery(String rawQuery) {
+        Map<String, String> params = new java.util.LinkedHashMap<>();
+        if (rawQuery != null && !rawQuery.isEmpty()) {
+            for (String pair : rawQuery.split("&")) {
+                if (pair.isEmpty()) {
+                    continue;
+                }
+                int equals = pair.indexOf('=');
+                String name = decode(equals < 0 ? pair : pair.substring(0, equals));
+                String value = equals < 0 ? "" : decode(pair.substring(equals + 1));
+                if (name != null && value != null) {
+                    params.putIfAbsent(name, value);
+                }
+            }
+        }
+        return new Request(
+                method,
+                path,
+                headers,
+                body,
+                remoteAddress,
+                client,
+                principal,
+                token,
+                stillAuthorized,
+                pathParams,
+                params);
+    }
+
+    /** Null for malformed percent escapes; such parameters are ignored. */
+    private static String decode(String text) {
+        try {
+            return java.net.URLDecoder.decode(text, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
