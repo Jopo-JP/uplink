@@ -89,3 +89,20 @@ world. `/uplink status` shows whether it is recording.
   read-only or mounted `noexec`, start the server with `-Dorg.sqlite.tmpdir=<writable dir>`.
 - Keep the world on a local disk: SQLite's WAL mode does not work on network file systems.
 
+What is recorded, once per second of *active runtime* (seconds in which the server ticked; a
+paused singleplayer world or a stopped server does not count): TPS, tick durations (MSPT), tick
+count, players online, per dimension the tick duration, loaded chunks and entities, and the
+JVM's heap in use and CPU share. Each second is rolled up into coarser buckets:
+
+| Resolution | Kept for (active runtime) |
+| --- | --- |
+| 1 second | 1 hour |
+| 1 minute | 7 days |
+| 1 hour | 1 year |
+| 1 day | forever |
+
+Because ages count active runtime, a server that is off for a month loses no history. Every
+bucket also stores its real (UTC) time and the server start it belongs to. When the server
+stops, the unfinished minute, hour and day are saved and continued after the next start; after a
+crash at most the last minute is missing from the coarse resolutions.
+
