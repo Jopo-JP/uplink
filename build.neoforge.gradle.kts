@@ -76,3 +76,9 @@ tasks {
         into(rootProject.layout.buildDirectory.dir("libs/${sc.properties["mod.version"]}"))
     }
 }
+
+// SQLite for the history: xerial sqlite-jdbc, repackaged by :sqlite-library (ADR 0014).
+dependencies {
+    implementation(project(":sqlite-library"))
+    "jarJar"(project(":sqlite-library"))
+}
