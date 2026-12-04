@@ -1,6 +1,7 @@
 //? if forge {
 package io.github.jopojp.uplink.integration.flux;
 
+import com.mojang.authlib.GameProfile;
 import io.github.jopojp.uplink.core.integration.flux.FluxNetwork;
 import io.github.jopojp.uplink.core.integration.flux.FluxSource;
 import java.util.ArrayList;
@@ -8,6 +9,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
+import net.minecraftforge.server.ServerLifecycleHooks;
 import sonar.fluxnetworks.api.network.NetworkMember;
 import sonar.fluxnetworks.common.connection.FluxNetworkData;
 import sonar.fluxnetworks.common.connection.NetworkStatistics;
@@ -40,6 +43,7 @@ public final class FluxNetworksAdapter implements FluxSource {
                     network.getNetworkName(),
                     network.getNetworkColor() & 0xFFFFFF,
                     network.getOwnerUUID(),
+                    ownerName(network.getOwnerUUID()),
                     security(network.getSecurityLevel().name()),
                     members,
                     new FluxNetwork.Statistics(
@@ -54,6 +58,15 @@ public final class FluxNetworksAdapter implements FluxSource {
                             stats.averageTickMicro)));
         }
         return result;
+    }
+
+    /** From the server's profile cache (in memory); null if unknown. */
+    private static String ownerName(UUID owner) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (owner == null || server == null || server.getProfileCache() == null) {
+            return null;
+        }
+        return server.getProfileCache().get(owner).map(GameProfile::getName).orElse(null);
     }
 
     /** By name, so that a new Flux level never grants more than it should. */
