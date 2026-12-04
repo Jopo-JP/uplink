@@ -28,6 +28,8 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // The mod nests SQLite (sqlite-library, ADR 0014); common only uses java.sql and tests with it.
+    testRuntimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")
     // Contract tests: validates responses against the OpenAPI 3.1 spec in api/.
     testImplementation("com.networknt:json-schema-validator:3.0.9")
 }
