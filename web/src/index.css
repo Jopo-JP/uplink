@@ -23,6 +23,9 @@
   --color-status-critical: var(--status-critical);
   --color-status-paused: var(--status-paused);
   --color-status-unknown: var(--status-unknown);
+  /* Chart series in fixed order (validated: docs in src/components/charts). */
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
@@ -83,6 +86,8 @@
   --status-critical: oklch(0.58 0.21 27);
   --status-paused: oklch(0.6 0.08 250);
   --status-unknown: oklch(0.65 0 0);
+  --series-1: #257de0;
+  --series-2: #f47230;
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -123,6 +128,8 @@
   --status-critical: oklch(0.68 0.2 25);
   --status-paused: oklch(0.72 0.09 250);
   --status-unknown: oklch(0.6 0 0);
+  --series-1: #338ced;
+  --series-2: #e76624;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
